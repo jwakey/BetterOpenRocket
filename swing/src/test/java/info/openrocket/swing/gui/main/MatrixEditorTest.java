@@ -21,6 +21,11 @@ class MatrixEditorTest extends BaseTestCase {
 		second.setFlightConfigurationId(TestRockets.TEST_FCID_1);
 		second.getOptions().setTimeStep(0.02);
 		document.addSimulation(second);
+		var variant = new Simulation(document, rocket);
+		variant.setFlightConfigurationId(second.getId());
+		variant.setLaunchSiteName("Coast");
+		variant.getOptions().setLaunchAltitude(10);
+		document.addSimulation(variant);
 		var draft = first.getOptions().clone();
 		double initial = first.getOptions().getLaunchAltitude();
 		draft.setLaunchAltitude(initial + 120);
@@ -33,6 +38,8 @@ class MatrixEditorTest extends BaseTestCase {
 		assertEquals(initial + 120, first.getOptions().getLaunchAltitude());
 		assertEquals(initial + 120, second.getOptions().getLaunchAltitude());
 		assertEquals(0.02, second.getOptions().getTimeStep());
+		assertEquals("Coast", variant.getLaunchSiteName());
+		assertEquals(10, variant.getOptions().getLaunchAltitude());
 		document.undo();
 		assertEquals(initial, document.getSimulation(0).getOptions().getLaunchAltitude());
 		assertEquals("", document.getSimulation(1).getLaunchSiteName());

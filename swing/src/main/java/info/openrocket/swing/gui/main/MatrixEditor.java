@@ -191,14 +191,15 @@ class MatrixEditor extends JPanel {
 	}
 
 	static void applySite(OpenRocketDocument doc, FlightConfigurationId id, String name, SimulationOptions draft) {
-		if (doc.getSimulations().stream().noneMatch(s -> s.getId().equals(id))) {
-			Simulation sim = new Simulation(doc, doc.getRocket());
-			sim.setFlightConfigurationId(id);
-			sim.setName(doc.getNextSimulationName());
-			doc.addSimulation(sim);
+		Simulation target = doc.getSimulations().stream().filter(sim -> sim.getId().equals(id)).findFirst().orElse(null);
+		if (target == null) {
+			target = new Simulation(doc, doc.getRocket());
+			target.setFlightConfigurationId(id);
+			target.setName(doc.getNextSimulationName());
+			doc.addSimulation(target);
 		}
 		for (Simulation sim : doc.getSimulations()) {
-			if (sim.getId().equals(id) || (!name.isEmpty() && name.equals(sim.getLaunchSiteName()))) {
+			if (sim == target || (!name.isEmpty() && name.equals(sim.getLaunchSiteName()))) {
 				sim.setLaunchSiteName(name);
 				sim.getOptions().copyLaunchSiteFrom(draft);
 			}

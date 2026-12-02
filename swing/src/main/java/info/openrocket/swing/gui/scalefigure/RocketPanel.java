@@ -2050,10 +2050,13 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 				figure3d.repaint();
 			document.fireDocumentChangeEvent(new SimulationChangeEvent(simulation));
 
-			// Run the new simulation after this one has ended
-			this.sims.remove(0);
-			if (this.sims.size() > 0) {
-				backgroundSimulationWorker = new BackgroundSimulationWorker(this.doc, this.sims);
+			continueQueue();
+		}
+
+		private void continueQueue() {
+			sims.remove(0);
+			if (!sims.isEmpty()) {
+				backgroundSimulationWorker = new BackgroundSimulationWorker(doc, sims);
 				backgroundSimulationExecutor.execute(backgroundSimulationWorker);
 			}
 		}
@@ -2088,6 +2091,8 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 				figure.repaint();
 			else
 				figure3d.repaint();
+			document.fireDocumentChangeEvent(new SimulationChangeEvent(simulation));
+			continueQueue();
 		}
 	}
 
