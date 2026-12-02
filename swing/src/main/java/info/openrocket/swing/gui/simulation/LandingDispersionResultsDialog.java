@@ -156,6 +156,14 @@ public final class LandingDispersionResultsDialog extends JDialog {
 	private final JTabbedPane resultTabs;
 	private final MonteCarloMetricsPanel metricsPanel;
 	private final Runnable themeChangeListener;
+	private static final int FIELD_SERIES = 7;
+	private final RecoveryFieldBoundary field;
+	private List<RecoveryFieldBoundary.Vertex> draft;
+	private final JButton drawField = new JButton();
+	private final JButton undoVertex = new JButton(trans.get("RecoveryField.undo"));
+	private final JButton finishField = new JButton(trans.get("RecoveryField.finish"));
+	private final JButton clearField = new JButton(trans.get("RecoveryField.clear"));
+	private final JLabel fieldStatus = new JLabel();
 	private Point panAnchor;
 	private int highlightedSeries = -1;
 	private boolean chartFitPending = true;
@@ -163,10 +171,16 @@ public final class LandingDispersionResultsDialog extends JDialog {
 	private double lastPlotHeight;
 
 	public LandingDispersionResultsDialog(Window owner, String simulationName, MonteCarloResult result) {
+		this(owner, simulationName, result, new RecoveryFieldBoundary());
+	}
+
+	LandingDispersionResultsDialog(Window owner, String simulationName, MonteCarloResult result,
+			RecoveryFieldBoundary field) {
 		super(owner, String.format(trans.get("LandingDispersionResultsDlg.title"), simulationName),
 				ModalityType.APPLICATION_MODAL);
 		this.simulationName = simulationName;
 		this.result = result;
+		this.field = field;
 		this.distanceUnit = UnitGroup.UNITS_DISTANCE.getDefaultUnit();
 		this.bodyCombo = new JComboBox<>(result.getLandingBodies().toArray(new LandingBody[0]));
 		this.chart = createChart();
@@ -205,7 +219,10 @@ public final class LandingDispersionResultsDialog extends JDialog {
 		JPanel chartContainer = new JPanel(new BorderLayout(0, 4));
 		chartContainer.setMinimumSize(new Dimension(320, 220));
 		chartContainer.add(chartPanel, BorderLayout.CENTER);
-		chartContainer.add(createChartControls(), BorderLayout.SOUTH);
+		JPanel tools = new JPanel(new BorderLayout());
+		tools.add(createChartControls(), BorderLayout.NORTH);
+		tools.add(createFieldControls(), BorderLayout.CENTER);
+		chartContainer.add(tools, BorderLayout.SOUTH);
 
 		JSplitPane splitPane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, chartContainer, summaryPanel);
 		splitPane.setResizeWeight(0.7);
@@ -351,6 +368,70 @@ public final class LandingDispersionResultsDialog extends JDialog {
 		return controls;
 	}
 
+	private JPanel createFieldControls() {
+		JPanel controls = new JPanel(new MigLayout("insets 0, hidemode 3", "[][][]"));
+		controls.add(drawField);
+		controls.add(undoVertex);
+		controls.add(finishField);
+		controls.add(clearField, "wrap");
+		controls.add(fieldStatus, "newline, span, growx");
+		drawField.addActionListener(e -> {
+			draft = draft == null ? new ArrayList<>() : null;
+			refreshField();
+		});
+		undoVertex.addActionListener(e -> {
+			draft.remove(draft.size() - 1);
+			refreshField();
+		});
+		finishField.addActionListener(e -> {
+			field.replace(draft);
+			draft = null;
+			refreshField();
+		});
+		clearField.addActionListener(e -> {
+			field.replace(List.of());
+			refreshField();
+		});
+		return controls;
+	}
+
+	private void refreshField() {
+		boolean drawing = draft != null;
+		List<RecoveryFieldBoundary.Vertex> corners = drawing ? draft : field.vertices();
+		drawField.setText(trans.get(drawing ? "RecoveryField.cancel" : "RecoveryField.draw"));
+		undoVertex.setVisible(drawing);
+		undoVertex.setEnabled(!corners.isEmpty());
+		finishField.setVisible(drawing);
+		finishField.setEnabled(drawing && RecoveryFieldBoundary.canClose(corners));
+		clearField.setVisible(!drawing && !corners.isEmpty());
+		chartPanel.setCursor(Cursor.getPredefinedCursor(drawing ? Cursor.CROSSHAIR_CURSOR : Cursor.DEFAULT_CURSOR));
+		var dataset = (XYSeriesCollection) chart.getXYPlot().getDataset();
+		XYSeries boundary = dataset.getSeries(FIELD_SERIES);
+		boundary.setNotify(false);
+		boundary.clear();
+		for (var corner : corners) {
+			boundary.add(toDisplayDistance(corner.east()), toDisplayDistance(corner.north()));
+		}
+		if (!drawing && !corners.isEmpty()) {
+			boundary.add(boundary.getX(0), boundary.getY(0));
+		}
+		boundary.setNotify(true);
+		chart.getXYPlot().getRenderer().setSeriesVisibleInLegend(FIELD_SERIES, !corners.isEmpty());
+
+		LandingBody body = (LandingBody) bodyCombo.getSelectedItem();
+		if (drawing) {
+			fieldStatus.setText(trans.get("RecoveryField.instructions"));
+		} else if (corners.isEmpty() || body == null) {
+			fieldStatus.setText("");
+		} else {
+			List<LandingPoint> landings = result.getLandingPoints(body.bodyId());
+			int inside = field.countInside(landings);
+			fieldStatus.setText(landings.isEmpty() ? trans.get("LandingDispersionResultsDlg.msg.noSuccessfulLandings")
+					: String.format(trans.get("RecoveryField.inside"), inside, landings.size(),
+							100.0 * inside / landings.size()));
+		}
+	}
+
 	private static JButton createChartButton(Icon icon, String tooltipKey, Runnable action) {
 		JButton button = new JButton(icon);
 		button.setToolTipText(trans.get(tooltipKey));
@@ -370,6 +451,14 @@ public final class LandingDispersionResultsDialog extends JDialog {
 			public void mousePressed(MouseEvent event) {
 				Rectangle2D dataArea = panel.getScreenDataArea();
 				if (event.getButton() == MouseEvent.BUTTON1 && dataArea.contains(event.getPoint())) {
+					if (draft != null) {
+						XYPlot plot = chart.getXYPlot();
+						double east = plot.getDomainAxis().java2DToValue(event.getX(), dataArea, plot.getDomainAxisEdge());
+						double north = plot.getRangeAxis().java2DToValue(event.getY(), dataArea, plot.getRangeAxisEdge());
+						draft.add(new RecoveryFieldBoundary.Vertex(distanceUnit.fromUnit(east), distanceUnit.fromUnit(north)));
+						refreshField();
+						return;
+					}
 					panAnchor = event.getPoint();
 					panel.setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
 				}
@@ -486,6 +575,7 @@ public final class LandingDispersionResultsDialog extends JDialog {
 				boolean hasStatistics = dataset.getSeriesCount() > 2 && dataset.getItemCount(2) > 0;
 				highlightedSeries = -1;
 				chart.getXYPlot().setRenderer(createRenderer(hasNominal, hasStatistics));
+				refreshField();
 			}
 			chartPanel.setBorder(BorderFactory.createLineBorder(borderColor));
 			chartPanel.repaint();
@@ -550,12 +640,14 @@ public final class LandingDispersionResultsDialog extends JDialog {
 		addEllipseSeries(dataset, trans.get("LandingDispersionResultsDlg.series.threeSigma"), statistics, 3,
 				distanceUnit);
 
+		dataset.addSeries(new XYSeries(trans.get("RecoveryField.series"), false, true));
 		XYPlot plot = chart.getXYPlot();
 		plot.setDataset(dataset);
 		highlightedSeries = -1;
 		plot.setRenderer(createRenderer(nominal != null, statistics != null));
 		chart.setTitle(chartTitle());
 		chartSubtitle.setText(chartSubtitle(body, points.size(), result.getSettings()));
+		refreshField();
 		chartFitPending = true;
 		SwingUtilities.invokeLater(this::fitChartToData);
 	}
@@ -592,6 +684,10 @@ public final class LandingDispersionResultsDialog extends JDialog {
 		configureEllipseSeries(renderer, 4, ellipseColor, hasStatistics);
 		configureEllipseSeries(renderer, 5, ellipseColor, hasStatistics);
 		configureEllipseSeries(renderer, 6, ellipseColor, hasStatistics);
+		renderer.setSeriesPaint(FIELD_SERIES, textColor);
+		renderer.setSeriesStroke(FIELD_SERIES, new BasicStroke(1.5f));
+		renderer.setSeriesShape(FIELD_SERIES, new Rectangle2D.Double(-2, -2, 4, 4));
+		renderer.setSeriesVisibleInLegend(FIELD_SERIES, false);
 		return renderer;
 	}
 
