@@ -66,6 +66,8 @@ public class FlightAnalysisPanel extends JPanel {
 	private final JList<FlightRun> pinned = new JList<>();
 	private final JButton pinRun = new JButton(trans.get("FlightAnalysis.Pin"));
 	private final JButton freeze = new JButton(trans.get("FlightAnalysis.Freeze"));
+	/** Flies the selected run's simulation when it has no results yet */
+	private final JButton runNow = new JButton(trans.get("FlightAnalysis.Run"));
 	private final JButton remove = new JButton(trans.get("FlightAnalysis.Remove"));
 	private final JButton previous = new JButton(trans.get("FlightAnalysis.Previous"));
 	private final JButton next = new JButton(trans.get("FlightAnalysis.Next"));
@@ -177,6 +179,17 @@ public class FlightAnalysisPanel extends JPanel {
 			model.remove(pinned.getSelectedValue());
 			refresh();
 		});
+		runNow.setToolTipText(trans.get("FlightAnalysis.Run.ttip"));
+		runNow.addActionListener(e -> {
+			FlightRun selected = pinned.getSelectedValue();
+			if (selected == null || selected.isSnapshot()) {
+				return;
+			}
+			new info.openrocket.swing.gui.simulation.SimulationRunDialog(SwingUtilities.getWindowAncestor(this),
+					document, selected.getSimulation()).setVisible(true);
+			refresh();
+			pinned.setSelectedValue(selected, true);
+		});
 		JPanel side = new JPanel(new MigLayout("fill, insets 0", "[grow,fill]", "[][70:100:130,fill][][][grow,fill][]"));
 		side.add(new JLabel(trans.get("FlightAnalysis.Runs")), "split 2");
 		side.add(pinRun, "alignx right, wrap");
@@ -189,7 +202,8 @@ public class FlightAnalysisPanel extends JPanel {
 			menu.show(pinRun, 0, pinRun.getHeight());
 		});
 		side.add(new JScrollPane(pinned), "wrap");
-		side.add(freeze, "split 2");
+		side.add(runNow, "split 3");
+		side.add(freeze);
 		side.add(remove, "wrap");
 		side.add(new JLabel(trans.get("FlightAnalysis.Readings")), "wrap");
 		table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
@@ -271,6 +285,7 @@ public class FlightAnalysisPanel extends JPanel {
 		left.add(runScroll, "hmin " + WorkspaceStyle.px(60));
 		JPanel runActions = new JPanel(new MigLayout("ins 0 12 8 12, gap " + WorkspaceStyle.px(6)));
 		runActions.setOpaque(false);
+		runActions.add(WorkspaceStyle.toolButton(runNow, 11f));
 		runActions.add(WorkspaceStyle.toolButton(freeze, 11f));
 		runActions.add(WorkspaceStyle.toolButton(remove, 11f));
 		left.add(runActions);
@@ -740,6 +755,8 @@ public class FlightAnalysisPanel extends JPanel {
 		FlightRun run = pinned.getSelectedValue();
 		freeze.setEnabled(run != null && !run.isSnapshot() && run.getBranch() != null);
 		remove.setEnabled(run != null);
+		// Only a run that has never flown needs this; hide it otherwise so the row stays short
+		runNow.setVisible(run != null && !run.isSnapshot() && run.getBranch() == null);
 		playback.setEnabled(run != null && run.getBranch() != null && info.openrocket.swing.gui.figure3d.RocketFigure3d.is3dEnabled());
 	}
 
