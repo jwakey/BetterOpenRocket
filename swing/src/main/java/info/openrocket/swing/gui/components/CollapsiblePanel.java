@@ -15,6 +15,8 @@ import javax.swing.UIManager;
 
 import com.formdev.flatlaf.FlatClientProperties;
 
+import info.openrocket.swing.gui.theme.WorkspaceStyle;
+
 /**
  * A disclosure panel with a full-width header and content that can be removed
  * from the layout when collapsed.
@@ -29,6 +31,10 @@ public class CollapsiblePanel extends JPanel {
 
 	private final JToggleButton headerButton;
 	private final JPanel contentContainer;
+	private final String title;
+	/** Whether the section uses the look of the main window's workspace shell, and if so whether its bar is dark */
+	private boolean workspaceLook = false;
+	private boolean emphasised = false;
 
 	/**
 	 * Creates a collapsible section.
@@ -40,6 +46,7 @@ public class CollapsiblePanel extends JPanel {
 	public CollapsiblePanel(String title, JComponent content, boolean expanded) {
 		super(new BorderLayout());
 
+		this.title = title;
 		headerButton = new JToggleButton(title, expanded);
 		headerButton.setHorizontalAlignment(SwingConstants.LEADING);
 		headerButton.setIconTextGap(8);
@@ -105,14 +112,55 @@ public class CollapsiblePanel extends JPanel {
 		return headerButton;
 	}
 
+	/** Returns the content shown below the header. */
+	public JComponent getContent() {
+		return (JComponent) contentContainer.getComponent(0);
+	}
+
 	@Override
 	public void updateUI() {
 		super.updateUI();
 		updateAppearance();
 	}
 
+	/**
+	 * Use the look of the main window's workspace shell: a caps title on a light bar with a line above, or on a
+	 * dark bar for an emphasised section, and the content on the panel color.
+	 */
+	public void useWorkspaceLook(boolean emphasised) {
+		this.workspaceLook = true;
+		this.emphasised = emphasised;
+		updateAppearance();
+	}
+
+	private void applyWorkspaceLook() {
+		headerButton.setUI(new javax.swing.plaf.basic.BasicToggleButtonUI());
+		headerButton.setText(title.toUpperCase(java.util.Locale.ROOT));
+		headerButton.setFont(WorkspaceStyle.capsFont(10.5f));
+		headerButton.setHorizontalTextPosition(SwingConstants.LEADING);
+		headerButton.setIconTextGap(WorkspaceStyle.px(6));
+		headerButton.setContentAreaFilled(false);
+		headerButton.setFocusPainted(false);
+		headerButton.setOpaque(true);
+		headerButton.setBackground(WorkspaceStyle.color(emphasised ? WorkspaceStyle.Keys.HEADER
+				: WorkspaceStyle.Keys.SECTION));
+		headerButton.setForeground(emphasised ? WorkspaceStyle.color(WorkspaceStyle.Keys.HEADER_TEXT)
+				: WorkspaceStyle.color(WorkspaceStyle.Keys.MUTED));
+		headerButton.setBorder(WorkspaceStyle.lines(1, 0, 0, 0, new java.awt.Insets(7, 12, 7, 12)));
+		setBorder(null);
+		setBackground(WorkspaceStyle.color(WorkspaceStyle.Keys.PANEL));
+		contentContainer.setBackground(WorkspaceStyle.color(WorkspaceStyle.Keys.PANEL));
+		contentContainer.setBorder(WorkspaceStyle.pad(4, 12, 6, 12));
+	}
+
 	private void updateAppearance() {
 		if (headerButton == null || contentContainer == null) {
+			return;
+		}
+		if (workspaceLook) {
+			applyWorkspaceLook();
+			// A theme change updates the header button after this panel; style it again once that is done
+			javax.swing.SwingUtilities.invokeLater(this::applyWorkspaceLook);
 			return;
 		}
 
