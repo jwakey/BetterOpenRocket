@@ -26,6 +26,7 @@ import info.openrocket.core.rocketcomponent.RecoveryDevice;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.ModID;
 import info.openrocket.swing.gui.simulation.SimulationWorker;
+import info.openrocket.swing.gui.plot.analysis.FlightAnalysisDialog;
 import info.openrocket.swing.gui.scalefigure.FlightOverview;
 import info.openrocket.swing.gui.util.SwingPreferences;
 
@@ -49,6 +50,7 @@ class ConfigurationMatrix extends JPanel {
 	};
 	private final JPanel detail = new JPanel(new BorderLayout());
 	private final JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, new JScrollPane(table), null);
+	private final JButton analysis = new JButton(trans.get("FlightAnalysis.Title"));
 	private final JButton dispersion = new JButton(trans.get("simpanel.but.landingDispersion"));
 	private boolean refreshPending;
 	private FlightConfiguration editing;
@@ -88,6 +90,12 @@ class ConfigurationMatrix extends JPanel {
 		JPanel controls = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING));
 		controls.add(newFlight);
 		controls.add(dispersion);
+		controls.add(analysis);
+		analysis.setEnabled(false);
+		analysis.addActionListener(e -> {
+			var sim = selectedSimulation();
+			if (sim != null) FlightAnalysisDialog.open(frame, document, sim);
+		});
 		dispersion.setEnabled(false);
 		dispersion.addActionListener(e -> {
 			var sim = selectedSimulation();
@@ -237,7 +245,9 @@ class ConfigurationMatrix extends JPanel {
 	}
 
 	private void selectCell() {
-		dispersion.setEnabled(selectedSimulation() != null);
+		boolean hasSimulation = selectedSimulation() != null;
+		dispersion.setEnabled(hasSimulation);
+		analysis.setEnabled(hasSimulation);
 		int index = table.getSelectedRow(), column = table.getSelectedColumn();
 		if (index < 0 || index >= rows.size() || column < 0) return;
 		column = table.convertColumnIndexToModel(column);
