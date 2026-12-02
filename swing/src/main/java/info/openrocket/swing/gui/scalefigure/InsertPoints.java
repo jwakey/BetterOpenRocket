@@ -53,7 +53,7 @@ final class InsertPoints implements FigureElement {
 	 * @param station	the axial position of the joint, in the drawing's model coordinates
 	 * @param radius	the larger radius of the two parts at the joint
 	 */
-	record Joint(AxialStage stage, int index, RocketComponent before, double station, double radius) { }
+	record Joint(AxialStage stage, int index, RocketComponent before, double station, double radius, boolean stageEnd) { }
 
 	/** A part type that can be inserted at a joint. */
 	record Choice(Class<? extends RocketComponent> type, Supplier<RocketComponent> create) { }
@@ -103,7 +103,7 @@ final class InsertPoints implements FigureElement {
 					radius = Math.max(radius, ((SymmetricComponent) body.get(i + 1)).getForeRadius());
 				}
 				joints.add(new Joint(stage, stage.getChildPosition(part) + 1, part,
-						locations[0].getX() + part.getLength(), radius));
+						locations[0].getX() + part.getLength(), radius, i == body.size() - 1));
 			}
 		}
 		return joints;
@@ -146,6 +146,10 @@ final class InsertPoints implements FigureElement {
 
 	/** Returns where a joint's mark is drawn, in figure pixels, or null before the drawing is painted. */
 	Point2D markPosition(Joint joint) {
+		if (joint.stageEnd()) {
+			Point2D end = figure.modelToFigure(new Point2D.Double(joint.station(), 0));
+			return end == null ? null : new Point2D.Double(end.getX() + GAP + RADIUS, end.getY());
+		}
 		Point2D top = figure.modelToFigure(new Point2D.Double(joint.station(), joint.radius()));
 		Point2D bottom = figure.modelToFigure(new Point2D.Double(joint.station(), -joint.radius()));
 		if (top == null || bottom == null) {

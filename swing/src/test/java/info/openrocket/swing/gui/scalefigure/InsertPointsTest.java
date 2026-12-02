@@ -89,6 +89,13 @@ class InsertPointsTest extends BaseTestCase {
 			assertSame(joint.before(), found.before());
 			assertTrue(points.menuFor(found).getComponentCount() > 1);
 
+			InsertPoints.Joint end = InsertPoints.joints(rocket).get(1);
+			Point2D aft = figure.modelToFigure(new Point2D.Double(end.station(), 0));
+			Point2D endMark = points.markPosition(end);
+			assertTrue(endMark.getX() > aft.getX());
+			assertEquals(aft.getY(), endMark.getY(), 0.01);
+			assertEquals(end, points.jointAt((int) endMark.getX(), (int) endMark.getY()));
+
 			points.setHidden(() -> true);
 			assertNull(points.jointAt((int) mark.getX(), (int) mark.getY()));
 
