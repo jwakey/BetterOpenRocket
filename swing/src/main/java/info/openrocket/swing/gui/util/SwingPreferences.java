@@ -113,9 +113,11 @@ public class SwingPreferences extends ApplicationPreferences {
 	private static final boolean CLEARPREFS = true;
 	
 	/**
-	 * The node name to use in the Java preferences storage.
+	 * The node name to use in the Java preferences storage. A debug run can name its own node with
+	 * {@code openrocket.debug.prefs.node}, so that other debug runs clearing theirs at startup leave it alone.
 	 */
-	private static final String NODENAME = (DEBUG ? "OpenRocket-debug" : "OpenRocket");
+	private static final String NODENAME = (DEBUG
+			? System.getProperty("openrocket.debug.prefs.node", "OpenRocket-debug") : "OpenRocket");
 	
 	private Preferences PREFNODE;
 
@@ -800,6 +802,18 @@ public class SwingPreferences extends ApplicationPreferences {
 
 	public void setCommandBarEnabled(boolean enabled) {
 		putBoolean("CommandBar", enabled);
+	}
+
+	/**
+	 * Whether the main window uses the workspace shell: a header with the workspace switch above one workspace
+	 * at a time (Design, Flight, Configurations, Site and dispersion), instead of the tabs above the drawing.
+	 */
+	public boolean isWorkspaceShellEnabled() {
+		return getBoolean("WorkspaceShell", true);
+	}
+
+	public void setWorkspaceShellEnabled(boolean enabled) {
+		putBoolean("WorkspaceShell", enabled);
 	}
 
 	public boolean isDockedMotorPickerEnabled() {

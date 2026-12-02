@@ -65,6 +65,8 @@ public class RocketInfo implements FigureElement {
 	private WarningSet warnings = null;
 	private boolean showWarnings = true;
 	private boolean showFlightInformation = true;
+	/** Whether to draw only the warnings, for a window that shows the rest elsewhere */
+	private boolean warningsOnly = false;
 	
 	private boolean calculatingData = false;
 	private Simulation simulation = null;
@@ -199,8 +201,10 @@ public class RocketInfo implements FigureElement {
 		y1 = visible.y + line ;
 		y2 = visible.y + visible.height - MARGIN;
 
-		drawMainInfo();
-		drawStabilityInfo();
+		if (!warningsOnly) {
+			drawMainInfo();
+			drawStabilityInfo();
+		}
 		drawWarnings();
 		if (showFlightInformation) {
 			drawFlightInformation();
@@ -246,6 +250,11 @@ public class RocketInfo implements FigureElement {
 	 */
 	public void setShowFlightInformation(boolean show) {
 		this.showFlightInformation = show;
+	}
+
+	/** Draw only the warnings, for a window that shows the rocket's size, mass and stability elsewhere. */
+	public void setWarningsOnly(boolean warningsOnly) {
+		this.warningsOnly = warningsOnly;
 	}
 
 	public void setShowWarnings(boolean showWarnings) {

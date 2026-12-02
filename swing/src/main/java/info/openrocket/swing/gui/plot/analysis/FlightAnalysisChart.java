@@ -35,6 +35,7 @@ import info.openrocket.core.unit.UnitGroup;
 import info.openrocket.core.util.LineStyle;
 import info.openrocket.swing.gui.plot.Util;
 import info.openrocket.swing.gui.theme.UITheme;
+import info.openrocket.swing.gui.theme.WorkspaceStyle;
 import info.openrocket.swing.gui.util.GUIUtil;
 import info.openrocket.swing.gui.util.SwingPreferences;
 
@@ -66,6 +67,11 @@ final class FlightAnalysisChart {
 	private final Unit timeUnit = FlightDataType.TYPE_TIME.getUnitGroup().getDefaultUnit();
 	private final ValueMarker cursor = new ValueMarker(0);
 	private double[] fullRange = { 0, 1 };
+	/** Whether the plots use the look of the main window's workspace shell */
+	private boolean workspaceLook = false;
+	/** An event drawn as a dashed line across the plots, labelled on the top plot */
+	record Mark(double seconds, String label) {}
+	private final List<ValueMarker> eventMarkers = new ArrayList<>();
 
 	public FlightAnalysisChart(FlightAnalysisModel model) {
 		this.model = model;
@@ -113,6 +119,47 @@ final class FlightAnalysisChart {
 		return result;
 	}
 
+	/** Use the look of the main window's workspace shell: white plots, a faint grid and numbers in the number font. */
+	public void setWorkspaceLook(boolean workspaceLook) {
+		this.workspaceLook = workspaceLook;
+		rebuild();
+	}
+
+	/** Show events as dashed lines across the plots, with their labels on the top plot. */
+	void setEvents(List<Mark> marks) {
+		for (XYPlot sub : combined.getSubplots()) {
+			for (ValueMarker marker : eventMarkers) {
+				sub.removeDomainMarker(marker, Layer.BACKGROUND);
+			}
+		}
+		eventMarkers.clear();
+		List<XYPlot> subs = combined.getSubplots();
+		if (subs.isEmpty()) {
+			return;
+		}
+		Color line = workspaceLook ? WorkspaceStyle.color(WorkspaceStyle.Keys.FAINT)
+				: UITheme.getColor(UITheme.Keys.BORDER);
+		Color text = workspaceLook ? WorkspaceStyle.color(WorkspaceStyle.Keys.MUTED) : UITheme.getColor(UITheme.Keys.TEXT);
+		Stroke dashed = new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10, new float[] { 3, 3 }, 0);
+		Font font = workspaceLook ? WorkspaceStyle.mono(9) : GUIUtil.createUIFont(GUIUtil.UI_FONT_STYLE_REGULAR, 10f, 0f);
+		for (int i = 0; i < subs.size(); i++) {
+			for (Mark mark : marks) {
+				ValueMarker marker = new ValueMarker(timeUnit.toUnit(mark.seconds()), line, dashed);
+				if (i == 0) {
+					marker.setLabel(mark.label());
+					marker.setLabelFont(font);
+					marker.setLabelPaint(text);
+					marker.setLabelAnchor(RectangleAnchor.TOP_LEFT);
+					marker.setLabelTextAnchor(org.jfree.chart.ui.TextAnchor.TOP_RIGHT);
+					marker.setLabelOffset(new RectangleInsets(2, 2, 2, 2));
+					marker.setLabelBackgroundColor(new Color(0, 0, 0, 0));
+				}
+				subs.get(i).addDomainMarker(marker, Layer.BACKGROUND);
+				eventMarkers.add(marker);
+			}
+		}
+	}
+
 	/** Rebuild every subplot from the model. */
 	public void rebuild() {
 		for (XYPlot sub : new ArrayList<>(combined.getSubplots())) {
@@ -124,15 +171,25 @@ final class FlightAnalysisChart {
 		List<FlightRun> runs = model.getVisibleRuns();
 
 
+		eventMarkers.clear();
 		Color text = UITheme.getColor(UITheme.Keys.TEXT);
 		Color background = UITheme.getColor(UITheme.Keys.BACKGROUND);
 		Color plotBackground = UITheme.getColor(UITheme.Keys.MONTE_CARLO_PLOT_BACKGROUND, background);
 		Color border = UITheme.getColor(UITheme.Keys.BORDER);
 		Color grid = UITheme.getColor(UITheme.Keys.MONTE_CARLO_GRID, border);
-		cursor.setPaint(text);
-		cursor.setStroke(new BasicStroke(1.2f));
 		Font axisFont = GUIUtil.createUIFont(GUIUtil.UI_FONT_STYLE_REGULAR, 11f, 0f);
 		Font labelFont = GUIUtil.createUIFont(GUIUtil.UI_FONT_STYLE_BOLD, 12f, 0f);
+		if (workspaceLook) {
+			text = WorkspaceStyle.color(WorkspaceStyle.Keys.INK);
+			background = WorkspaceStyle.color(WorkspaceStyle.Keys.PANEL);
+			plotBackground = background;
+			border = WorkspaceStyle.color(WorkspaceStyle.Keys.LINE);
+			grid = WorkspaceStyle.color(WorkspaceStyle.Keys.GRID);
+			axisFont = WorkspaceStyle.mono(9.5f);
+			labelFont = WorkspaceStyle.ui(12.5f, WorkspaceStyle.Weight.BOLD);
+		}
+		cursor.setPaint(text);
+		cursor.setStroke(new BasicStroke(workspaceLook ? 1f : 1.2f));
 
 		chart.setBackgroundPaint(background);
 		timeAxis.setLabel(FlightDataType.TYPE_TIME.getName() + " (" + timeUnit.getUnit() + ")");
@@ -144,6 +201,12 @@ final class FlightAnalysisChart {
 			sub.setDomainGridlinePaint(grid);
 			sub.setRangeGridlinePaint(grid);
 			sub.setOutlinePaint(border);
+			if (workspaceLook) {
+				sub.setOutlineVisible(false);
+				sub.setDomainGridlineStroke(new BasicStroke(1f));
+				sub.setRangeGridlineStroke(new BasicStroke(1f));
+				sub.setDomainGridlinesVisible(false);
+			}
 			sub.setAxisOffset(RectangleInsets.ZERO_INSETS);
 
 			String title = row.stream().map(type -> Util.formatHTMLString(type.getName())).collect(Collectors.joining(", "));
@@ -160,7 +223,7 @@ final class FlightAnalysisChart {
 				axisTypes.computeIfAbsent(units(type), g -> new ArrayList<>()).add(type);
 			}
 			for (Map.Entry<UnitGroup, Integer> entry : axes.entrySet()) {
-				NumberAxis axis = new NumberAxis(axisLabel(axisTypes.get(entry.getKey()),
+				NumberAxis axis = new NumberAxis(workspaceLook ? null : axisLabel(axisTypes.get(entry.getKey()),
 						entry.getKey().getDefaultUnit()));
 				axis.setAutoRangeIncludesZero(false);
 				styleAxis(axis, text, border, axisFont, labelFont);
@@ -195,6 +258,11 @@ final class FlightAnalysisChart {
 			combined.add(sub, 1);
 		}
 
+		if (workspaceLook) {
+			chart.setPadding(new RectangleInsets(4, 4, 4, 8));
+			timeAxis.setLabel(null);
+			timeAxis.setAxisLineVisible(false);
+		}
 		timeAxis.setAutoRange(false);
 		timeAxis.setRange(timeUnit.toUnit(fullRange[0]), timeUnit.toUnit(fullRange[1]));
 	}

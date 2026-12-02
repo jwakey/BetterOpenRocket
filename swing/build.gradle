@@ -117,6 +117,20 @@ tasks.withType(JavaExec).configureEach {
     systemProperty 'org.lwjgl.librarypath', "${buildDir}/lwjgl-natives"
 }
 
+// Renders each workspace of the main window to PNG for comparison with artwork/ui-overhaul/mockups.
+// gradlew.bat swing:snapshot -Pork=<design file> [-Pout=<folder>] [-Pworkspaces=design,flight] [-Pselect=<part name>]
+tasks.register('snapshot', JavaExec) {
+    group = 'verification'
+    description = 'Renders the main window workspaces of a design to PNG files'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'info.openrocket.swing.gui.main.WorkspaceSnapshot'
+    systemProperty 'openrocket.debug.prefs', 'true'
+    systemProperty 'openrocket.debug.prefs.node', 'OpenRocket-snapshot'
+    systemProperty 'snapshot.workspaces', project.findProperty('workspaces') ?: ''
+    systemProperty 'snapshot.select', project.findProperty('select') ?: ''
+    args = [project.findProperty('ork') ?: '', project.findProperty('out') ?: "${buildDir}/snapshots"]
+}
+
 tasks.withType(Test).configureEach {
     dependsOn(extractLwjglNatives)
     systemProperty 'org.lwjgl.librarypath', "${buildDir}/lwjgl-natives"

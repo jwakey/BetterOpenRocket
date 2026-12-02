@@ -62,6 +62,74 @@ public class DesignPanel extends JSplitPane {
         //  Upper-left segment, component tree
         JPanel panel = new JPanel(new MigLayout("fill, flowy", "[grow][grow 0]","[grow]"));
 
+        installTreeBehaviour(parent, document, tree);
+
+        // Place tree inside scroll pane
+        JScrollPane scroll = new JScrollPane(tree);
+        panel.add(scroll, "spany, wmin 140px, grow, wrap");
+
+
+        // Buttons
+        JButton button = new IconButton();
+        button.setHorizontalAlignment(SwingConstants.LEFT);
+        RocketActions.tieActionToButton(button, parent.getRocketActions().getMoveUpAction());
+        panel.add(button, "sizegroup buttons, aligny 65%");
+
+        button = new IconButton();
+        button.setHorizontalAlignment(SwingConstants.LEFT);
+        RocketActions.tieActionToButton(button, parent.getRocketActions().getMoveDownAction());
+        panel.add(button, "sizegroup buttons, aligny 0%");
+
+        button = new IconButton();
+        button.setHorizontalAlignment(SwingConstants.LEFT);
+        RocketActions.tieActionToButton(button, parent.getRocketActions().getEditAction());
+        button.setMnemonic(0);
+        panel.add(button, "sizegroup buttons, gaptop 20%");
+
+        button = new IconButton();
+        button.setHorizontalAlignment(SwingConstants.LEFT);
+        RocketActions.tieActionToButton(button, parent.getRocketActions().getDuplicateAction());
+        button.setMnemonic(0);
+        panel.add(button, "sizegroup buttons");
+
+        button = new IconButton();
+        button.setHorizontalAlignment(SwingConstants.LEFT);
+        RocketActions.tieActionToButton(button, parent.getRocketActions().getDeleteAction());
+        button.setMnemonic(0);
+        panel.add(button, "sizegroup buttons");
+
+        this.setLeftComponent(panel);
+
+
+        //  Upper-right segment, component addition buttons, or the parts that fit the selection
+
+        panel = new JPanel(new MigLayout("fill, insets 0", "[0::]"));
+
+        scroll = new JScrollPane(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        if (((SwingPreferences) Application.getPreferences()).isCommandBarEnabled()) {
+            scroll.setViewportView(new AddPartsPanel(document, tree.getSelectionModel(), parent::openCommandBar));
+        } else {
+            scroll.setViewportView(new ComponentAddButtons(document, tree.getSelectionModel(),
+                    scroll.getViewport()));
+
+            TitledBorder border = BorderFactory.createTitledBorder(trans.get("BasicFrame.title.Addnewcomp"));
+            GUIUtil.changeFontStyle(border, Font.BOLD);
+            scroll.setBorder(border);
+        }
+
+        panel.add(scroll, "grow");
+
+        this.setRightComponent(panel);
+    }
+
+    /**
+     * Give the component tree its behaviour in the main window: menu shortcuts instead of tree shortcuts,
+     * highlighting the children of a selected assembly, double-click to edit, the context menu, and keeping an
+     * open component dialog on the selection.
+     */
+    static void installTreeBehaviour(final BasicFrame parent, final OpenRocketDocument document,
+            final ComponentTree tree) {
         // Remove JTree key events that interfere with menu accelerators
         InputMap im = SwingUtilities.getUIInputMap(tree, JComponent.WHEN_FOCUSED);
         im.put(KeyStroke.getKeyStroke(KeyEvent.VK_X, GUIUtil.getMenuShortcutKeyMask()), "none");
@@ -174,64 +242,6 @@ public class DesignPanel extends JSplitPane {
                 ComponentConfigDialog.showDialog(parent, document, c);
             }
         });
-
-        // Place tree inside scroll pane
-        JScrollPane scroll = new JScrollPane(tree);
-        panel.add(scroll, "spany, wmin 140px, grow, wrap");
-
-
-        // Buttons
-        JButton button = new IconButton();
-        button.setHorizontalAlignment(SwingConstants.LEFT);
-        RocketActions.tieActionToButton(button, parent.getRocketActions().getMoveUpAction());
-        panel.add(button, "sizegroup buttons, aligny 65%");
-
-        button = new IconButton();
-        button.setHorizontalAlignment(SwingConstants.LEFT);
-        RocketActions.tieActionToButton(button, parent.getRocketActions().getMoveDownAction());
-        panel.add(button, "sizegroup buttons, aligny 0%");
-
-        button = new IconButton();
-        button.setHorizontalAlignment(SwingConstants.LEFT);
-        RocketActions.tieActionToButton(button, parent.getRocketActions().getEditAction());
-        button.setMnemonic(0);
-        panel.add(button, "sizegroup buttons, gaptop 20%");
-
-        button = new IconButton();
-        button.setHorizontalAlignment(SwingConstants.LEFT);
-        RocketActions.tieActionToButton(button, parent.getRocketActions().getDuplicateAction());
-        button.setMnemonic(0);
-        panel.add(button, "sizegroup buttons");
-
-        button = new IconButton();
-        button.setHorizontalAlignment(SwingConstants.LEFT);
-        RocketActions.tieActionToButton(button, parent.getRocketActions().getDeleteAction());
-        button.setMnemonic(0);
-        panel.add(button, "sizegroup buttons");
-
-        this.setLeftComponent(panel);
-
-
-        //  Upper-right segment, component addition buttons, or the parts that fit the selection
-
-        panel = new JPanel(new MigLayout("fill, insets 0", "[0::]"));
-
-        scroll = new JScrollPane(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
-                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        if (((SwingPreferences) Application.getPreferences()).isCommandBarEnabled()) {
-            scroll.setViewportView(new AddPartsPanel(document, tree.getSelectionModel(), parent::openCommandBar));
-        } else {
-            scroll.setViewportView(new ComponentAddButtons(document, tree.getSelectionModel(),
-                    scroll.getViewport()));
-
-            TitledBorder border = BorderFactory.createTitledBorder(trans.get("BasicFrame.title.Addnewcomp"));
-            GUIUtil.changeFontStyle(border, Font.BOLD);
-            scroll.setBorder(border);
-        }
-
-        panel.add(scroll, "grow");
-
-        this.setRightComponent(panel);
     }
 
     /**

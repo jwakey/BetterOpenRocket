@@ -2157,8 +2157,14 @@ public class UITheme {
 
     private static void commonApplyThemeToRootPane(JRootPane rootPane, Color TextColor) {
         // Check out https://www.formdev.com/flatlaf/client-properties
-        rootPane.putClientProperty("JRootPane.titleBarBackground", rootPane.getBackground());
-        rootPane.putClientProperty("JRootPane.titleBarForeground", TextColor);
+        if (Boolean.TRUE.equals(rootPane.getClientProperty(WorkspaceStyle.Keys.HEADER))) {
+            // The main window's workspace header continues the title bar
+            rootPane.putClientProperty("JRootPane.titleBarBackground", WorkspaceStyle.color(WorkspaceStyle.Keys.HEADER));
+            rootPane.putClientProperty("JRootPane.titleBarForeground", WorkspaceStyle.color(WorkspaceStyle.Keys.HEADER_NAV));
+        } else {
+            rootPane.putClientProperty("JRootPane.titleBarBackground", rootPane.getBackground());
+            rootPane.putClientProperty("JRootPane.titleBarForeground", TextColor);
+        }
         if (SystemInfo.getPlatform() == SystemInfo.Platform.MAC_OS) {
             if (com.formdev.flatlaf.util.SystemInfo.isMacFullWindowContentSupported) {
                 // Remove the separator line from the title bar

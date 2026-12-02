@@ -98,6 +98,12 @@ import javax.swing.JViewport;
 import javax.swing.ListCellRenderer;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
+import javax.swing.JComponent;
+import javax.swing.BorderFactory;
+import javax.swing.JScrollPane;
+import javax.swing.SpinnerNumberModel;
+import javax.swing.JCheckBoxMenuItem;
+import javax.swing.JMenuItem;
 import javax.swing.UIManager;
 import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
@@ -159,6 +165,7 @@ import java.util.stream.Collectors;
 import javax.imageio.ImageIO;
 
 import info.openrocket.swing.gui.theme.UITheme;
+import info.openrocket.swing.gui.theme.WorkspaceStyle;
 import info.openrocket.swing.gui.widgets.NativeFileChooser;
 
 import static info.openrocket.core.preferences.DocumentPreferences.PREF_SHOW_WARNINGS;
@@ -290,6 +297,20 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 	private ThemedToggleButton showCalipersButton = null;
 	private JPanel caliperRibbonPanel = null;
 	private JPanel ribbon = null;  // Reference to ribbon for panel positioning
+	/** Whether this panel has the look of the main window's workspace shell: a one-row toolbar, no rulers */
+	private final boolean workspaceLook;
+	private JCheckBox showCGCP;
+	private JButton zoomFitButton;
+	private StageSelector stageSelector;
+	private WorkspaceStyle.Segmented viewSegments;
+	private final java.util.EnumMap<VIEW_TYPE, javax.swing.AbstractButton> viewButtons =
+			new java.util.EnumMap<>(VIEW_TYPE.class);
+	private JComboBox<VIEW_TYPE> view3dSelector;
+	private JButton machChip;
+	private JButton aoaChip;
+	/** The Mach number and angle of attack the drawing's CP is shown at */
+	private double shownMach = Double.NaN;
+	private double shownAoa = Double.NaN;
 	/** Strong reference required because UI theme listeners are stored weakly. */
 	private Runnable caliperThemeChangeListener;
 
@@ -343,10 +364,12 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 	public RocketPanel(OpenRocketDocument document, BasicFrame basicFrame) {
 		this.document = document;
 		this.basicFrame = basicFrame;
+		this.workspaceLook = basicFrame != null && basicFrame.isWorkspaceShell();
 		flightResults = basicFrame != null && ((SwingPreferences) Application.getPreferences()).isFlightResultsStripEnabled()
-				? new FlightResultsStrip() : null;
+				? new FlightResultsStrip(workspaceLook) : null;
 		if (flightResults != null) {
 			flightResults.setLimitAction(this::showLimitSource);
+			flightResults.setOpenAnalysisAction(this::openFlightAnalysis);
 		}
 		Rocket rkt = document.getRocket();
 
@@ -850,6 +873,7 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		}
 
 		currentViewType = viewType;
+		syncViewSegments();
 		if (viewType.is3d) {
 			figure3d.setType(viewType.type);
 			go3D();
@@ -976,7 +1000,7 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		JButton zoomOutButton = scaleSelector.getZoomOutButton();
 		JComboBox<String> scaleSelectorCombo = scaleSelector.getScaleSelectorCombo();
 		JButton zoomInButton = scaleSelector.getZoomInButton();
-		JButton zoomFitButton = scaleSelector.getZoomFitButton();
+		zoomFitButton = scaleSelector.getZoomFitButton();
 		// Keep the enabled icon in both states; the selected outline indicates
 		// whether the persistent pan mode is active.
 		panViewButton = new JToggleButton(Icons.PAN_VIEW);
@@ -992,7 +1016,7 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		updatePanViewButtonAvailability();
 
 		// Show CG/CP
-		final JCheckBox showCGCP = new JCheckBox();
+		showCGCP = new JCheckBox();
 		showCGCP.setText(trans.get("RocketPanel.checkbox.ShowCGCP"));
 		showCGCP.setSelected(true);
 		showCGCP.setToolTipText(trans.get("RocketPanel.checkbox.ShowCGCP.ttip"));
@@ -1044,7 +1068,7 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		ribbon.add(sep, "cell 6 0, spany 2, gapright para");
 
 		// Stage selector
-		StageSelector stageSelector = new StageSelector(rkt);
+		stageSelector = new StageSelector(rkt);
 		rkt.addChangeListener(stageSelector);
 		ribbon.add(new JLabel(trans.get("RocketPanel.lbl.Stages")), "cell 7 0, pushx");
 		ribbon.add(stageSelector, "cell 7 1, pushx");
@@ -1058,11 +1082,15 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		ribbon.add(configComboBox, "cell 8 1, width 16%, wmin 100");
 
 		SingleRowScrollPane ribbonScroll = new SingleRowScrollPane(ribbon, this::revalidate);
-		add(ribbonScroll, "growx, span, wrap");
+		if (!workspaceLook) {
+			add(ribbonScroll, "growx, span, wrap");
+		}
 
 		// Create rotation control
 		rotationControl = new ViewRotationControl(figure);
-		add(rotationControl, "growx, growy");
+		if (!workspaceLook) {
+			add(rotationControl, "growx, growy");
+		}
 
 		rotationControl.getRotationSlider().addChangeListener(new ChangeListener() {
 			@Override
@@ -1072,10 +1100,24 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		});
 
 		// Add the rocket figure
+		if (workspaceLook) {
+			setLayout(new MigLayout("ins 0, gap 0, fill, hidemode 3", "[grow,fill]",
+					"[shrink 0][grow,fill][shrink 0][shrink 0]"));
+			setBackground(WorkspaceStyle.color(WorkspaceStyle.Keys.PANEL));
+			add(createWorkspaceToolbar(), "growx, wrap");
+			scrollPane.setColumnHeaderView(null);
+			scrollPane.setRowHeaderView(null);
+			scrollPane.setCorner(JScrollPane.UPPER_LEFT_CORNER, null);
+			scrollPane.setBorder(BorderFactory.createEmptyBorder());
+			scrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+			scrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
+			figure.setWorkspaceLook(true);
+		}
 		add(figureHolder, "grow, wmin 300lp, hmin 100lp, wrap");
 
 		if (basicFrame != null && ((SwingPreferences) Application.getPreferences()).isContributionStripEnabled()) {
 			contributions = new ContributionStrip(figure);
+			contributions.setWorkspaceLook(workspaceLook);
 			contributions.setSelectAction(component -> {
 				if (selectionModel != null) {
 					selectionModel.setSelectionPath(ComponentTreeModel.makeTreePath(component));
@@ -1087,7 +1129,11 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		}
 
 		if (flightResults != null) {
-			add(new SingleRowScrollPane(flightResults, this::revalidate), "span, growx, wmin 0, wrap");
+			if (workspaceLook) {
+				add(flightResults, "span, growx, wmin 0, wrap");
+			} else {
+				add(new SingleRowScrollPane(flightResults, this::revalidate), "span, growx, wmin 0, wrap");
+			}
 		}
 		if (flightResults != null || shapeHandles != null) {
 			document.addDocumentChangeListener(event -> {
@@ -1136,9 +1182,248 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 			}
 		});
 		SingleRowScrollPane bottomRowScroll = new SingleRowScrollPane(bottomRow, this::revalidate);
-		add(bottomRowScroll, "skip, growx, gapleft 25");
+		if (!workspaceLook) {
+			add(bottomRowScroll, "skip, growx, gapleft 25");
+		}
 
 		addExtras();
+	}
+
+	/**
+	 * Returns the one-row toolbar of the workspace shell: view and overlay switches, the conditions the CP is
+	 * shown at, Fit, and a menu with the other view controls. It takes over the controls of the old ribbon, so
+	 * they keep their behaviour.
+	 */
+	private JPanel createWorkspaceToolbar() {
+		JPanel bar = new JPanel(new MigLayout("ins 0, gap " + WorkspaceStyle.px(8) + " 0, fillx, hidemode 3",
+				"[][][][][grow][][][][][][]"));
+		bar.setBackground(WorkspaceStyle.color(WorkspaceStyle.Keys.PANEL));
+		bar.setBorder(WorkspaceStyle.lines(0, 0, 1, 0, new java.awt.Insets(7, 12, 7, 12)));
+
+		viewSegments = new WorkspaceStyle.Segmented(true);
+		addViewSegment(VIEW_TYPE.SideView, trans.get("RocketPanel.view.Side"));
+		addViewSegment(VIEW_TYPE.BackView, trans.get("RocketPanel.view.Back"));
+		addViewSegment(VIEW_TYPE.TopView, trans.get("RocketPanel.view.Top"));
+		if (enable3dView) {
+			addViewSegment(VIEW_TYPE.Figure3D, trans.get("RocketPanel.view.3D"));
+		}
+		bar.add(viewSegments);
+
+		view3dSelector = new JComboBox<>(new VIEW_TYPE[] { VIEW_TYPE.Figure3D, VIEW_TYPE.Unfinished,
+				VIEW_TYPE.Finished });
+		view3dSelector.setFont(WorkspaceStyle.ui(11.5f));
+		view3dSelector.addActionListener(e -> {
+			VIEW_TYPE type = (VIEW_TYPE) view3dSelector.getSelectedItem();
+			if (type != null && type != currentViewType && is3d) {
+				setViewType(type);
+			}
+		});
+		bar.add(view3dSelector);
+
+		WorkspaceStyle.Segmented overlays = new WorkspaceStyle.Segmented(false);
+		JToggleButton dimensions = overlays.add(trans.get("RocketPanel.overlay.Dimensions"));
+		dimensions.setToolTipText(trans.get("RocketPanel.overlay.Dimensions.ttip"));
+		dimensions.setSelected(figure.isDrawDimensions());
+		dimensions.addActionListener(e -> {
+			figure.setDrawDimensions(dimensions.isSelected());
+			updateFigures();
+		});
+		// Segments that share the existing buttons' models, so the existing listeners keep working
+		JToggleButton cgcp = overlays.add(trans.get("RocketPanel.overlay.CGCP"));
+		cgcp.setModel(showCGCP.getModel());
+		cgcp.setToolTipText(showCGCP.getToolTipText());
+		JToggleButton internals = overlays.add(trans.get("RocketPanel.overlay.Internals"));
+		internals.setToolTipText(trans.get("RocketPanel.overlay.Internals.ttip"));
+		internals.setSelected(figure.isDrawInternals());
+		internals.addActionListener(e -> {
+			figure.setDrawInternals(internals.isSelected());
+			updateFigures();
+		});
+		JToggleButton calipers = overlays.add(trans.get("RocketPanel.checkbox.Calipers"));
+		calipers.setModel(showCalipersButton.getModel());
+		calipers.setToolTipText(showCalipersButton.getToolTipText());
+		bar.add(overlays);
+		if (caliperRibbonPanel != null) {
+			bar.add(caliperRibbonPanel);
+		}
+
+		bar.add(new JLabel(), "growx");
+		JLabel cpAt = WorkspaceStyle.text(trans.get("RocketPanel.cpAt"), 12, WorkspaceStyle.Keys.INK2);
+		bar.add(cpAt);
+		machChip = chipButton();
+		aoaChip = chipButton();
+		machChip.setToolTipText(trans.get("RocketPanel.cpAt.ttip"));
+		aoaChip.setToolTipText(trans.get("RocketPanel.cpAt.ttip"));
+		// The number font has no Greek letters
+		aoaChip.setFont(WorkspaceStyle.ui(12));
+		machChip.addActionListener(e -> showCpConditionsPopup(machChip));
+		aoaChip.addActionListener(e -> showCpConditionsPopup(aoaChip));
+		bar.add(machChip);
+		bar.add(aoaChip);
+		showCpConditions(shownMach, shownAoa);
+
+		zoomFitButton.setIcon(null);
+		zoomFitButton.setText(trans.get("RocketPanel.fit"));
+		styleChip(zoomFitButton);
+		bar.add(zoomFitButton);
+
+		stageSelector.setVisible(document.getRocket().getStageCount() > 1);
+		document.getRocket().addComponentChangeListener(
+				e -> stageSelector.setVisible(document.getRocket().getStageCount() > 1));
+		bar.add(stageSelector);
+
+		JButton more = chipButton();
+		more.setIcon(new MoreIcon());
+		more.setToolTipText(trans.get("RocketPanel.more.ttip"));
+		more.addActionListener(e -> showMoreMenu(more));
+		bar.add(more);
+		syncViewSegments();
+		return bar;
+	}
+
+	private void addViewSegment(VIEW_TYPE type, String text) {
+		JToggleButton button = viewSegments.add(text);
+		button.addActionListener(e -> {
+			VIEW_TYPE target = type;
+			if (type == VIEW_TYPE.Figure3D && view3dSelector != null
+					&& view3dSelector.getSelectedItem() instanceof VIEW_TYPE chosen) {
+				target = chosen;
+			}
+			if (target != currentViewType) {
+				setViewType(target);
+			}
+		});
+		viewButtons.put(type, button);
+	}
+
+	/** Select the view segment of the shown view. */
+	private void syncViewSegments() {
+		if (viewSegments == null) {
+			return;
+		}
+		VIEW_TYPE type = currentViewType;
+		VIEW_TYPE segment = type != null && type.is3d ? VIEW_TYPE.Figure3D : type;
+		javax.swing.AbstractButton button = viewButtons.get(segment);
+		if (button != null && !button.isSelected()) {
+			button.setSelected(true);
+		}
+		if (view3dSelector != null) {
+			view3dSelector.setVisible(type != null && type.is3d);
+			if (type != null && type.is3d && view3dSelector.getSelectedItem() != type) {
+				view3dSelector.setSelectedItem(type);
+			}
+		}
+	}
+
+	/** Three dots, for the toolbar's menu of further view controls */
+	private static final class MoreIcon implements javax.swing.Icon {
+		@Override
+		public void paintIcon(java.awt.Component c, java.awt.Graphics g, int x, int y) {
+			java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+			g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+			g2.setColor(WorkspaceStyle.color(WorkspaceStyle.Keys.INK2));
+			int d = WorkspaceStyle.px(3);
+			int step = WorkspaceStyle.px(5);
+			int cy = y + (getIconHeight() - d) / 2;
+			for (int i = 0; i < 3; i++) {
+				g2.fillOval(x + i * step, cy, d, d);
+			}
+			g2.dispose();
+		}
+
+		@Override
+		public int getIconWidth() {
+			return WorkspaceStyle.px(13);
+		}
+
+		@Override
+		public int getIconHeight() {
+			return WorkspaceStyle.px(14);
+		}
+	}
+
+	private static JButton chipButton() {
+		JButton button = new JButton();
+		styleChip(button);
+		return button;
+	}
+
+	/** Style a button as the toolbar's small outlined value chips, such as "M 0.30" and "Fit". */
+	private static void styleChip(javax.swing.AbstractButton button) {
+		button.setFont(WorkspaceStyle.mono(12));
+		button.putClientProperty(FlatClientProperties.STYLE, "arc: 8; focusWidth: 0; innerFocusWidth: 0;"
+				+ " borderWidth: 1; margin: 2,6,2,6; minimumWidth: 0;"
+				+ " background: $OR.ws.panel; borderColor: $OR.ws.inputLine; foreground: $OR.ws.ink;"
+				+ " hoverBorderColor: $OR.ws.faint");
+	}
+
+	/** Show the Mach number and angle of attack that the drawing's CP is computed at. */
+	private void showCpConditions(double mach, double aoa) {
+		shownMach = mach;
+		shownAoa = aoa;
+		if (machChip == null) {
+			return;
+		}
+		machChip.setText(Double.isNaN(mach) ? "M" : String.format(trans.get("RocketPanel.cpAt.mach"), mach));
+		aoaChip.setText("\u03B1 " + (Double.isNaN(aoa) ? "" : UnitGroup.UNITS_ANGLE.toStringUnit(aoa)));
+	}
+
+	/** A small popup to set the Mach number and angle of attack of the drawing's CP. */
+	private void showCpConditionsPopup(JComponent anchor) {
+		JPopupMenu popup = new JPopupMenu();
+		JPanel panel = new JPanel(new MigLayout("ins 8, gap 6 4", "[][grow,fill]"));
+		double mach = Double.isNaN(shownMach) ? Application.getPreferences().getDefaultMach() : shownMach;
+		JSpinner machSpinner = new JSpinner(new SpinnerNumberModel(mach, 0.0, 5.0, 0.05));
+		machSpinner.setEditor(new JSpinner.NumberEditor(machSpinner, "0.00"));
+		var angleUnit = UnitGroup.UNITS_ANGLE.getDefaultUnit();
+		double aoa = Double.isNaN(shownAoa) ? 0 : shownAoa;
+		JSpinner aoaSpinner = new JSpinner(new SpinnerNumberModel(angleUnit.toUnit(aoa),
+				angleUnit.toUnit(-Math.PI / 2), angleUnit.toUnit(Math.PI / 2), angleUnit.toUnit(Math.PI / 180)));
+		panel.add(new JLabel(trans.get("RocketPanel.cpAt.machLabel")));
+		panel.add(machSpinner, "wrap");
+		panel.add(new JLabel(trans.get("RocketPanel.cpAt.aoaLabel")));
+		panel.add(aoaSpinner, "split 2");
+		panel.add(new JLabel(angleUnit.getUnit()), "wrap");
+		machSpinner.addChangeListener(e -> setCPMach(((Number) machSpinner.getValue()).doubleValue()));
+		aoaSpinner.addChangeListener(e -> setCPAOA(angleUnit.fromUnit(((Number) aoaSpinner.getValue()).doubleValue())));
+		popup.add(panel);
+		popup.show(anchor, 0, anchor.getHeight() + 2);
+	}
+
+	/** The menu with the drawing's other controls: zoom, pan, rotation, display settings, capture, warnings. */
+	private void showMoreMenu(JComponent anchor) {
+		JPopupMenu menu = new JPopupMenu();
+		JMenuItem zoomIn = new JMenuItem(trans.get("RocketPanel.more.zoomIn"), Icons.ZOOM_IN);
+		zoomIn.addActionListener(e -> scaleSelector.getZoomInButton().doClick());
+		menu.add(zoomIn);
+		JMenuItem zoomOut = new JMenuItem(trans.get("RocketPanel.more.zoomOut"), Icons.ZOOM_OUT);
+		zoomOut.addActionListener(e -> scaleSelector.getZoomOutButton().doClick());
+		menu.add(zoomOut);
+		JCheckBoxMenuItem pan = new JCheckBoxMenuItem(trans.get("RocketPanel.btn.panView.ttip"),
+				panViewButton.isSelected());
+		pan.setEnabled(panViewButton.isEnabled());
+		pan.addActionListener(e -> panViewButton.doClick());
+		menu.add(pan);
+		menu.addSeparator();
+		JPanel rotation = new JPanel(new MigLayout("ins 4 8 4 8"));
+		rotation.setOpaque(false);
+		rotation.add(new JLabel(trans.get("RocketPanel.more.rotation")));
+		rotation.add(rotationControl.getRotationSpinner());
+		menu.add(rotation);
+		menu.addSeparator();
+		JMenuItem display = new JMenuItem(trans.get("RocketPanel.btn.configureDisplay"), Icons.CONFIGURE_DISPLAY);
+		display.addActionListener(e -> showDisplaySettingsDialog());
+		menu.add(display);
+		JMenuItem capture = new JMenuItem(trans.get("RocketPanel.btn.captureDesignView"), Icons.SCREENSHOT);
+		capture.addActionListener(e -> showCaptureDesignViewDialog());
+		menu.add(capture);
+		if (showWarnings != null) {
+			JCheckBoxMenuItem warnings = new JCheckBoxMenuItem(trans.get("RocketPanel.check.showWarnings"),
+					showWarnings.isSelected());
+			warnings.addActionListener(e -> showWarnings.doClick());
+			menu.add(warnings);
+		}
+		menu.show(anchor, 0, anchor.getHeight() + 2);
 	}
 
 	public RocketFigure getFigure() {
@@ -1600,6 +1885,7 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 			conditions.setAOA(0);
 		}
 		extraText.setAOA(cpAOA);
+		showCpConditions(conditions.getMach(), conditions.getAOA());
 
 		if (!Double.isNaN(cpRoll)) {
 			conditions.setRollRate(cpRoll);
@@ -1824,8 +2110,28 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		return false;
 	}
 
+	/** Receives the state of the live simulation, for the main window's header */
+	public interface FlightStatusListener {
+		/**
+		 * @param text		a short state, such as "Sim live / RK4 / 38 ms"
+		 * @param tone		LIVE for an up-to-date result, ACCENT while simulating, BAD if it failed
+		 * @param tooltip	more detail, or null
+		 */
+		void flightStatus(String text, WorkspaceStyle.Tone tone, String tooltip);
+	}
+
+	private FlightStatusListener flightStatusListener;
+	/** How long the last background simulation took, in milliseconds, or -1 */
+	private volatile long lastSimulationMillis = -1;
+
+	/** Set who is told about the state of the live simulation. */
+	public void setFlightStatusListener(FlightStatusListener listener) {
+		flightStatusListener = listener;
+		refreshFlightResults();
+	}
+
 	private void refreshFlightResults() {
-		if (flightResults == null && shapeHandles == null) {
+		if (flightResults == null && shapeHandles == null && flightStatusListener == null) {
 			return;
 		}
 		if (!SwingUtilities.isEventDispatchThread()) {
@@ -1862,9 +2168,59 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		showFlightResult(name, trans.get("FlightStrip.NoSimulation"), null, null);
 	}
 
+	/** Open the flight analysis of the selected configuration's simulation, or the flight workspace if it has none. */
+	private void openFlightAnalysis() {
+		FlightConfiguration config = document.getSelectedConfiguration();
+		for (Simulation sim : document.getSimulations()) {
+			if (config.getId().equals(sim.getFlightConfigurationId())) {
+				info.openrocket.swing.gui.plot.analysis.FlightAnalysisDialog.open(
+						SwingUtilities.getWindowAncestor(this), document, sim);
+				return;
+			}
+		}
+		if (basicFrame != null) {
+			basicFrame.showWorkspace(info.openrocket.swing.gui.main.Workspace.FLIGHT);
+		}
+	}
+
 	private void showFlightResult(String name, String state, Simulation sim, FlightData data) {
 		if (flightResults != null) {
+			if (sim != null && data != null) {
+				List<String> parts = new ArrayList<>();
+				String site = info.openrocket.swing.gui.main.WorkspaceHeader.siteOf(document,
+						document.getSelectedConfiguration());
+				if (!site.isEmpty()) {
+					parts.add(site);
+				}
+				parts.add(sim.getOptions().getSimulationStepperMethodChoice().getShortName() + " "
+						+ UnitGroup.UNITS_TIME_STEP.toStringUnit(sim.getOptions().getTimeStep()));
+				if (lastSimulationMillis >= 0) {
+					parts.add(String.format(trans.get("FlightStrip.runTime"), lastSimulationMillis));
+				}
+				flightResults.setRunDetail(String.join(" / ", parts));
+			} else {
+				flightResults.setRunDetail("");
+			}
 			flightResults.showResult(name, state, sim, data);
+		}
+		if (flightStatusListener != null) {
+			WorkspaceStyle.Tone tone;
+			String text = state;
+			if (data != null && sim != null) {
+				tone = WorkspaceStyle.Tone.LIVE;
+				long millis = lastSimulationMillis;
+				String stepper = sim.getOptions().getSimulationStepperMethodChoice().getShortName();
+				text = millis >= 0
+						? String.format(trans.get("Header.sim.live"), stepper, millis)
+						: String.format(trans.get("Header.sim.stored"), stepper);
+			} else if (trans.get("RocketInfo.Calculating").equals(state)) {
+				tone = WorkspaceStyle.Tone.ACCENT;
+			} else if (trans.get("FlightStrip.Failed").equals(state)) {
+				tone = WorkspaceStyle.Tone.BAD;
+			} else {
+				tone = WorkspaceStyle.Tone.NEUTRAL;
+			}
+			flightStatusListener.flightStatus(text, tone, name + ": " + state);
 		}
 		if (shapeHandles != null) {
 			shapeHandles.setApogee(data == null ? Double.NaN : data.getMaxAltitude());
@@ -2032,7 +2388,10 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 			}
 			if (isCancelled() || backgroundSimulationWorker != this)
 				return null;
-			return super.doInBackground();
+			long start = System.nanoTime();
+			FlightData result = super.doInBackground();
+			lastSimulationMillis = (System.nanoTime() - start) / 1_000_000;
+			return result;
 		}
 
 		@Override
@@ -2105,6 +2464,7 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		extraCP = new CPCaret(0, 0);
 		extraText = new RocketInfo(curConfig);
 		extraText.setShowFlightInformation(flightResults == null);
+		extraText.setWarningsOnly(workspaceLook);
 		// Set document-specific text colors if available
 		updateTextColors();
 

@@ -94,6 +94,10 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 	
 	private JComboBox<?> presetComboBox;
 	private PresetModel presetModel;
+	private final JLabel nameLabel;
+	private JButton partsLibraryButton;
+	/** Whether the panel uses the look of the main window's workspace shell */
+	private boolean workspaceLook = false;
 	protected Component focusElement = null;	// Element that will be focused on after a preset is selected
 	
 	protected final JTextField componentNameField;
@@ -155,6 +159,7 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 
 		//// Component name:
 		JLabel label = new JLabel(trans.get("RocketCompCfg.lbl.Componentname"));
+		nameLabel = label;
 		//// The component name.
 		label.setToolTipText(trans.get("RocketCompCfg.lbl.Componentname.ttip"));
 		this.add(label, "spanx, height 32!, split");
@@ -190,6 +195,7 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 			});
 			this.add(selectPreset);
 			order.add(selectPreset);
+			partsLibraryButton = selectPreset;
 		}
 
 		// Add the header action menu (kebab menu)
@@ -401,18 +407,63 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 	 * Add a section after the panel's own sections, while the tabs are shown as sections.
 	 */
 	public void addInspectorSection(String title, JComponent content) {
+		addInspectorSection(title, content, false);
+	}
+
+	/**
+	 * Add a section after the panel's own sections, while the tabs are shown as sections.
+	 *
+	 * @param emphasised	whether the section's bar stands out, in the workspace look
+	 */
+	public void addInspectorSection(String title, JComponent content, boolean emphasised) {
 		if (sectionsPanel != null) {
-			addSection(title, content, null);
+			CollapsiblePanel section = addSection(title, content, null);
+			if (workspaceLook) {
+				section.useWorkspaceLook(emphasised);
+				InspectorLook.style(content);
+			}
 		}
 	}
 
-	private void addSection(String title, Component content, String tip) {
+	/**
+	 * Use the look of the main window's workspace shell, as the mockups' inspector: the part's type badge before
+	 * its name, chips that describe it, caps section bars, and compact fields with numbers in the number font.
+	 * Call this after {@link #showTabsAsSections()}.
+	 */
+	public void useWorkspaceLook() {
+		if (workspaceLook || sectionsPanel == null) {
+			return;
+		}
+		workspaceLook = true;
+		setBackground(info.openrocket.swing.gui.theme.WorkspaceStyle.color(
+				info.openrocket.swing.gui.theme.WorkspaceStyle.Keys.PANEL));
+		InspectorLook.styleHeader(this, component, nameLabel, componentNameField, presetComboBox, partsLibraryButton);
+		for (Component c : sectionsPanel.getComponents()) {
+			if (c instanceof CollapsiblePanel section) {
+				section.useWorkspaceLook(false);
+			}
+		}
+		sectionsPanel.setLayout(new MigLayout("fillx, wrap 1, ins 0, gapy 0", "[grow, fill]"));
+		sectionsPanel.setOpaque(false);
+		InspectorLook.style(sectionsPanel);
+		if (buttonPanel != null) {
+			InspectorLook.style(buttonPanel);
+		}
+	}
+
+	/** Returns whether the panel uses the look of the main window's workspace shell. */
+	public boolean isWorkspaceLook() {
+		return workspaceLook;
+	}
+
+	private CollapsiblePanel addSection(String title, Component content, String tip) {
 		final String key = "ComponentInspector.SectionExpanded." + Integer.toHexString(title.hashCode());
 		final CollapsiblePanel section = new CollapsiblePanel(title, (JComponent) content,
 				preferences.getBoolean(key, true));
 		section.getHeaderButton().setToolTipText(tip);
 		section.getHeaderButton().addActionListener(e -> preferences.putBoolean(key, section.getHeaderButton().isSelected()));
 		sectionsPanel.add(section);
+		return section;
 	}
 
 	private static PlacementPanel findPlacementPanel(Component c) {

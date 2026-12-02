@@ -25,6 +25,7 @@ import info.openrocket.core.rocketcomponent.RocketComponent;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.unit.UnitGroup;
 import info.openrocket.swing.gui.theme.UITheme;
+import info.openrocket.swing.gui.theme.WorkspaceStyle;
 
 /**
  * Three lanes under the side view, on the drawing's station axis: mass per length, each part's normal force
@@ -57,6 +58,19 @@ class ContributionStrip extends JComponent {
 				}
 			}
 		});
+	}
+
+	/** Whether to draw in the look of the main window's workspace shell: grey bars, the selection in the accent */
+	private boolean workspaceLook = false;
+
+	void setWorkspaceLook(boolean workspaceLook) {
+		this.workspaceLook = workspaceLook;
+		if (workspaceLook) {
+			setBackground(WorkspaceStyle.color(WorkspaceStyle.Keys.PANEL));
+			setBorder(javax.swing.BorderFactory.createMatteBorder(1, 0, 0, 0,
+					WorkspaceStyle.color(WorkspaceStyle.Keys.LINE)));
+		}
+		repaint();
 	}
 
 	void setData(ContributionData data) {
@@ -122,19 +136,37 @@ class ContributionStrip extends JComponent {
 			Color cgColor = UITheme.getColor(UITheme.Keys.CG);
 			Color cpColor = UITheme.getColor(UITheme.Keys.CP);
 
-			paintMass(g2, laneTop(0), cgColor);
-			paintCna(g2, laneTop(1), cpColor, dim);
-			paintDrag(g2, laneTop(2), dim);
+			if (workspaceLook) {
+				Color bars = WorkspaceStyle.color(WorkspaceStyle.Keys.FAINT);
+				paintMass(g2, laneTop(0), bars);
+				paintCna(g2, laneTop(1), bars, WorkspaceStyle.color(WorkspaceStyle.Keys.LINE));
+				paintDrag(g2, laneTop(2), bars);
+				Stroke dashed = new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10,
+						new float[] { 3, 3 }, 0);
+				paintLine(g2, data.cg, cgColor, dashed, trans.get("ContributionStrip.CG"));
+				paintLine(g2, data.cp, cpColor, dashed, trans.get("ContributionStrip.CP"));
+				text = WorkspaceStyle.color(WorkspaceStyle.Keys.MUTED);
+			} else {
+				paintMass(g2, laneTop(0), cgColor);
+				paintCna(g2, laneTop(1), cpColor, dim);
+				paintDrag(g2, laneTop(2), dim);
 
-			paintLine(g2, data.cg, cgColor, new BasicStroke(1.5f), trans.get("ContributionStrip.CG"));
-			paintLine(g2, data.cp, cpColor, new BasicStroke(1.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10,
-					new float[] { 5, 3 }, 0), trans.get("ContributionStrip.CP"));
+				paintLine(g2, data.cg, cgColor, new BasicStroke(1.5f), trans.get("ContributionStrip.CG"));
+				paintLine(g2, data.cp, cpColor, new BasicStroke(1.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER,
+						10, new float[] { 5, 3 }, 0), trans.get("ContributionStrip.CP"));
+			}
 
 			// Lane names at the left edge of the visible drawing
-			g2.setFont(getFont().deriveFont(Font.PLAIN, getFont().getSize2D() - 1));
+			g2.setFont(workspaceLook ? WorkspaceStyle.capsFont(9.5f)
+					: getFont().deriveFont(Font.PLAIN, getFont().getSize2D() - 1));
 			FontMetrics metrics = g2.getFontMetrics();
 			String[] names = { trans.get("ContributionStrip.Mass"), trans.get("ContributionStrip.CNa"),
 					trans.get("ContributionStrip.Drag") };
+			if (workspaceLook) {
+				// Caps, except for symbols such as the alpha in CNa
+				names[0] = names[0].toUpperCase(java.util.Locale.ROOT);
+				names[2] = names[2].toUpperCase(java.util.Locale.ROOT);
+			}
 			Color background = getBackground() != null ? getBackground() : UIManager.getColor("Panel.background");
 			for (int lane = 0; lane < names.length; lane++) {
 				g2.setColor(withAlpha(background, 220));
@@ -180,7 +212,7 @@ class ContributionStrip extends JComponent {
 		}
 		area.lineTo(stationToX(data.end), bottom);
 		area.closePath();
-		g2.setColor(withAlpha(color, 70));
+		g2.setColor(withAlpha(color, workspaceLook ? 110 : 70));
 		g2.fill(area);
 		g2.setColor(color);
 		g2.draw(area);
@@ -230,6 +262,9 @@ class ContributionStrip extends JComponent {
 		int x1 = (int) Math.round(stationToX(part.end()));
 		int width = Math.max(2, x1 - x0);
 		boolean selected = selection.contains(part.component());
+		if (workspaceLook && selected) {
+			color = WorkspaceStyle.color(WorkspaceStyle.Keys.ACCENT);
+		}
 		g2.setColor(withAlpha(color, selected ? 200 : 110));
 		g2.fillRect(x0, y, width, height);
 		g2.setColor(color);
@@ -249,7 +284,8 @@ class ContributionStrip extends JComponent {
 		g2.setStroke(stroke);
 		g2.drawLine((int) Math.round(x), 0, (int) Math.round(x), getHeight());
 		g2.setStroke(old);
-		g2.setFont(getFont().deriveFont(Font.BOLD, getFont().getSize2D() - 1));
+		g2.setFont(workspaceLook ? WorkspaceStyle.mono(9.5f, WorkspaceStyle.Weight.BOLD)
+				: getFont().deriveFont(Font.BOLD, getFont().getSize2D() - 1));
 		g2.drawString(label, (int) Math.round(x) + 3, getHeight() - 3);
 	}
 

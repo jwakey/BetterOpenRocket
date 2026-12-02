@@ -76,6 +76,8 @@ public class ComponentInspectorPanel extends JPanel implements ComponentChangeLi
 	private final JLabel noSelectionLabel;
 
 	private RocketComponentConfig configurator = null;
+	/** Whether to use the look of the main window's workspace shell */
+	private boolean workspaceLook = false;
 	private RocketPanel contributionSource = null;
 	private PartEffectPanel effectPanel = null;
 	private final Runnable contributionListener = this::updateEffect;
@@ -143,6 +145,17 @@ public class ComponentInspectorPanel extends JPanel implements ComponentChangeLi
 		contributionSource = source;
 		if (source != null) {
 			source.addContributionListener(contributionListener);
+		}
+		rebuild();
+	}
+
+	/** Use the look of the main window's workspace shell for the panels shown from now on. */
+	public void setWorkspaceLook(boolean workspaceLook) {
+		this.workspaceLook = workspaceLook;
+		holder.fitWidth = workspaceLook;
+		if (workspaceLook) {
+			holder.setBackground(info.openrocket.swing.gui.theme.WorkspaceStyle.color(
+					info.openrocket.swing.gui.theme.WorkspaceStyle.Keys.PANEL));
 		}
 		rebuild();
 	}
@@ -257,9 +270,12 @@ public class ComponentInspectorPanel extends JPanel implements ComponentChangeLi
 			attachConfigListeners();
 			configurator = ComponentConfigDialog.createConfigPanel(document, component, null);
 			configurator.showTabsAsSections();
+			if (workspaceLook) {
+				configurator.useWorkspaceLook();
+			}
 			if (contributionSource != null) {
 				effectPanel = new PartEffectPanel();
-				configurator.addInspectorSection(trans.get("ComponentInspector.section.Effect"), effectPanel);
+				configurator.addInspectorSection(trans.get("ComponentInspector.section.Effect"), effectPanel, true);
 				updateEffect();
 			}
 			configurator.updateFields();
@@ -521,9 +537,13 @@ public class ComponentInspectorPanel extends JPanel implements ComponentChangeLi
 			return orientation == SwingConstants.VERTICAL ? visibleRect.height : visibleRect.width;
 		}
 
+		/** Whether the panel always fits the viewport's width, as one column that only scrolls down */
+		boolean fitWidth = false;
+
 		@Override
 		public boolean getScrollableTracksViewportWidth() {
-			return getParent() instanceof JViewport viewport && viewport.getWidth() >= getPreferredSize().width;
+			return fitWidth
+					|| getParent() instanceof JViewport viewport && viewport.getWidth() >= getPreferredSize().width;
 		}
 
 		@Override
