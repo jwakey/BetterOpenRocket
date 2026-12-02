@@ -1,6 +1,7 @@
 package info.openrocket.swing.gui.dialogs.motor;
 
 import java.awt.BasicStroke;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.util.ArrayList;
@@ -33,8 +34,8 @@ class MotorCatalogueCharts extends JPanel {
 				axis("FlightDataType.TYPE_TIME", UnitGroup.UNITS_SHORT_TIME),
 				axis("FlightDataType.TYPE_THRUST_FORCE", UnitGroup.UNITS_FORCE), curves);
 		var lines = new XYLineAndShapeRenderer(true, false);
-		lines.setSeriesPaint(0, UITheme.getColor(UITheme.Keys.MONTE_CARLO_HISTOGRAM));
-		lines.setSeriesPaint(1, UITheme.getColor(UITheme.Keys.MONTE_CARLO_NOMINAL));
+		lines.setSeriesPaint(0, UITheme.getColor(UITheme.Keys.MONTE_CARLO_HISTOGRAM, new Color(0x0072B2)));
+		lines.setSeriesPaint(1, UITheme.getColor(UITheme.Keys.MONTE_CARLO_NOMINAL, new Color(0xCC7900)));
 		lines.setSeriesStroke(0, new BasicStroke(3));
 		lines.setSeriesStroke(1, new BasicStroke(2, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1, new float[]{6, 4}, 0));
 		thrust.getXYPlot().setRenderer(lines);
@@ -56,7 +57,7 @@ class MotorCatalogueCharts extends JPanel {
 		scatter.removeLegend();
 		scatter.getXYPlot().setNoDataMessage(trans.get("MotorPicker.NoSaved"));
 		var points = new XYLineAndShapeRenderer(false, true);
-		points.setSeriesPaint(0, UITheme.getColor(UITheme.Keys.MONTE_CARLO_HISTOGRAM));
+		points.setSeriesPaint(0, UITheme.getColor(UITheme.Keys.MONTE_CARLO_HISTOGRAM, new Color(0x0072B2)));
 		points.setDefaultToolTipGenerator((dataset, series, item) -> names.get(item));
 		scatter.getXYPlot().setRenderer(points);
 		addChart(scatter);
@@ -79,7 +80,7 @@ class MotorCatalogueCharts extends JPanel {
 	}
 
 	private void addChart(JFreeChart chart) {
-		var text = UITheme.getColor(UITheme.Keys.TEXT);
+		var text = UITheme.getColor(UITheme.Keys.TEXT, getForeground());
 		chart.setBackgroundPaint(getBackground());
 		chart.getTitle().setPaint(text);
 		if (chart.getLegend() != null) {
@@ -87,9 +88,9 @@ class MotorCatalogueCharts extends JPanel {
 			chart.getLegend().setItemPaint(text);
 		}
 		var plot = chart.getXYPlot();
-		plot.setBackgroundPaint(UITheme.getColor(UITheme.Keys.MONTE_CARLO_PLOT_BACKGROUND));
-		plot.setDomainGridlinePaint(UITheme.getColor(UITheme.Keys.MONTE_CARLO_GRID));
-		plot.setRangeGridlinePaint(UITheme.getColor(UITheme.Keys.MONTE_CARLO_GRID));
+		plot.setBackgroundPaint(UITheme.getColor(UITheme.Keys.MONTE_CARLO_PLOT_BACKGROUND, getBackground()));
+		plot.setDomainGridlinePaint(UITheme.getColor(UITheme.Keys.MONTE_CARLO_GRID, Color.LIGHT_GRAY));
+		plot.setRangeGridlinePaint(UITheme.getColor(UITheme.Keys.MONTE_CARLO_GRID, Color.LIGHT_GRAY));
 		plot.setNoDataMessagePaint(text);
 		for (var axis : List.of(plot.getDomainAxis(), plot.getRangeAxis())) {
 			axis.setLabelPaint(text);
