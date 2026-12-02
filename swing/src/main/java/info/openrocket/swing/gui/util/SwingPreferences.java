@@ -802,6 +802,14 @@ public class SwingPreferences extends ApplicationPreferences {
 		putBoolean("CommandBar", enabled);
 	}
 
+	public boolean isDockedMotorPickerEnabled() {
+		return getBoolean("DockedMotorPicker", true);
+	}
+
+	public void setDockedMotorPickerEnabled(boolean enabled) {
+		putBoolean("DockedMotorPicker", enabled);
+	}
+
 	/** Whether the selected part shows drag handles in the side and top views of new design windows. */
 	public boolean isShapeHandlesEnabled() {
 		return getBoolean("ShapeHandles", true);
