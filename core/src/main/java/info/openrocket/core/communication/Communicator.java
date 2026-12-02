@@ -8,6 +8,9 @@ public abstract class Communicator {
 
 	protected static final String BUG_REPORT_URL;
 
+	/** The GitHub repository ("owner/name") whose releases the update check and the download links use */
+	public static final String RELEASE_REPOSITORY = "jwakey/BetterOpenRocket";
+
 	protected static final String UPDATE_URL;
 	protected static final String UPDATE_URL_LATEST; // Extra URL needed for the latest GitHub release
 
@@ -20,8 +23,8 @@ public abstract class Communicator {
 
 		url = System.getProperty("openrocket.debug.updateurl");
 		if (url == null) {
-			url = "https://api.github.com/repos/openrocket/openrocket/releases";
-			UPDATE_URL_LATEST = "https://api.github.com/repos/openrocket/openrocket/releases/latest";
+			url = "https://api.github.com/repos/" + RELEASE_REPOSITORY + "/releases";
+			UPDATE_URL_LATEST = "https://api.github.com/repos/" + RELEASE_REPOSITORY + "/releases/latest";
 		} else {
 			UPDATE_URL_LATEST = null;
 		}

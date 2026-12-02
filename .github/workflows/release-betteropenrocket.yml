@@ -1,0 +1,96 @@
+name: Release BetterOpenRocket
+
+# Every change merged into ui-overhaul is tested, built and published as a numbered GitHub release
+# (release-26.11.N). The app's update check reads these releases and tells users when a newer one is out.
+
+on:
+  push:
+    branches:
+      - ui-overhaul
+    paths-ignore:
+      - '**.md'
+      - 'artwork/**'
+      - '.github/screenshots/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-betteropenrocket
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Test, build and publish
+    # Windows, because the Swing tests need a desktop session and pass there
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout repository and submodules
+        uses: actions/checkout@v7.0.1
+        with:
+          submodules: 'recursive'
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v6.1.0
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Set the release version
+        run: |
+          # 26.11-SNAPSHOT becomes 26.11.<run number>
+          base=$(sed -n 's/^build.version=\([0-9.]*[0-9]\).*/\1/p' core/src/main/resources/build.properties)
+          version="${base}.${GITHUB_RUN_NUMBER}"
+          sed -i "s/^build.version=.*/build.version=${version}/" core/src/main/resources/build.properties
+          echo "VERSION=${version}" >> "$GITHUB_ENV"
+          echo "Release version: ${version}"
+
+      # Run the two suites one after the other: run together they can hang on the live OpenGL tests
+      - name: Core tests
+        run: ./gradlew.bat core:test
+
+      - name: Swing tests
+        run: ./gradlew.bat swing:test -Dopenrocket.test.excludeLiveOpenGl=true
+
+      - name: Build the application jar
+        run: |
+          ./gradlew.bat shadowJar
+          cp build/libs/OpenRocket-${VERSION}.jar "BetterOpenRocket-${VERSION}.jar"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > release-notes.md <<EOF
+          Download **BetterOpenRocket-${VERSION}.jar** below and run it with Java 17 or newer:
+
+          \`\`\`
+          java -jar BetterOpenRocket-${VERSION}.jar
+          \`\`\`
+
+          The app checks for new releases at startup and offers this page when one is out.
+          EOF
+          gh release create "release-${VERSION}" "BetterOpenRocket-${VERSION}.jar" \
+            --target "${GITHUB_SHA}" \
+            --title "BetterOpenRocket ${VERSION}" \
+            --notes-file release-notes.md \
+            --generate-notes \
+            --latest
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: |
+            core/build/reports/tests/
+            swing/build/reports/tests/
