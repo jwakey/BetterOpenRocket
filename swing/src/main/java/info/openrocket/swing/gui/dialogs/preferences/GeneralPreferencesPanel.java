@@ -196,6 +196,10 @@ public class GeneralPreferencesPanel extends PreferencesPanel {
 		JCheckBox matrix = new JCheckBox(trans.get("Matrix.preference"), preferences.isConfigurationMatrixEnabled());
 		matrix.addItemListener(e -> preferences.setConfigurationMatrixEnabled(matrix.isSelected()));
 		this.add(matrix, "spanx, wrap");
+		JCheckBox shapeHandles = new JCheckBox(trans.get("pref.dlg.checkbox.ShapeHandles"),
+				preferences.isShapeHandlesEnabled());
+		shapeHandles.addItemListener(e -> preferences.setShapeHandlesEnabled(shapeHandles.isSelected()));
+		this.add(shapeHandles, "spanx, wrap");
 
 		// Preference buttons
 		JPanel buttonPanel = new JPanel(new MigLayout("fillx, ins 0"));

@@ -277,6 +277,11 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 	private RocketInfo extraText = null;
 	private final FlightResultsStrip flightResults;
 	private ContributionStrip contributions = null;
+	/** Drag handles on the selected part, or null when turned off in the preferences */
+	private ShapeHandles shapeHandles = null;
+	private Cursor shapeHandleCursor = null;
+	/** "+" marks at body joints, or null when turned off with the handles */
+	private InsertPoints insertPoints = null;
 	private ContributionData contributionData = ContributionData.EMPTY;
 	private final List<Runnable> contributionListeners = new ArrayList<>();
 
@@ -351,6 +356,14 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 
 		// Create figure and custom scroll pane
 		figure = new RocketFigure(rkt);
+		if (basicFrame != null && ((SwingPreferences) Application.getPreferences()).isShapeHandlesEnabled()) {
+			shapeHandles = new ShapeHandles(figure, document);
+			figure.addOverlay(shapeHandles);
+			insertPoints = new InsertPoints(figure, document,
+					c -> selectionModel.setSelectionPath(ComponentTreeModel.makeTreePath(c)));
+			insertPoints.setHidden(shapeHandles::isDragging);
+			figure.addOverlay(insertPoints);
+		}
 		figure3d = new RocketFigure3d(document);
 		enable3dView = RocketFigure3d.is3dEnabled();
 		// Set document-specific background colors if available
@@ -365,9 +378,16 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 			private double originalFigureRotation = 0;
 			private boolean dragPanning = false;
 			private boolean dragRotating = false;
+			private boolean shapeDragging = false;
+			private boolean ignoreClick = false;
 
 			@Override
 			public void mouseClicked(MouseEvent event) {
+				// A drag of a part or handle that changed it is not also a click
+				if (ignoreClick) {
+					ignoreClick = false;
+					return;
+				}
 				// Check if snap mode is active - if so, only handle snap mode click, disable normal behavior
 				if (caliperManager != null && caliperManager.isSnapModeActive()) {
 					Point p0 = event.getPoint();
@@ -385,6 +405,7 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 			}
 
 			public void mousePressed(MouseEvent e) {
+				ignoreClick = false;
 				if (is3d) {
 					return;
 				}
@@ -417,6 +438,34 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 					}
 				}
 
+				// A "+" mark at a joint offers parts to insert there
+				if (insertPoints != null && SwingUtilities.isLeftMouseButton(e) && !isPanViewModeActive()) {
+					Point p0 = e.getPoint();
+					Point p1 = getViewport().getViewPosition();
+					InsertPoints.Joint joint = insertPoints.jointAt(p0.x + p1.x, p0.y + p1.y);
+					if (joint != null) {
+						ignoreClick = true;
+						dragPanning = false;
+						dragRotating = false;
+						mousePressedLoc = null;
+						insertPoints.menuFor(joint).show(getViewport(), p0.x, p0.y);
+						return;
+					}
+				}
+
+				// Handles on the selected part, and the part itself, take a left press before the view does
+				if (shapeHandles != null && SwingUtilities.isLeftMouseButton(e) && !isPanViewModeActive()) {
+					Point p0 = e.getPoint();
+					Point p1 = getViewport().getViewPosition();
+					if (shapeHandles.press(p0.x + p1.x, p0.y + p1.y)) {
+						shapeDragging = true;
+						dragPanning = false;
+						dragRotating = false;
+						mousePressedLoc = null;
+						return;
+					}
+				}
+
 				if (dragPanning) {
 					super.mousePressed(e);
 				}
@@ -424,6 +473,12 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 
 			@Override
 			public void mouseDragged(MouseEvent e) {
+				if (shapeDragging) {
+					Point p0 = e.getPoint();
+					Point p1 = getViewport().getViewPosition();
+					shapeHandles.drag(p0.x + p1.x, p0.y + p1.y, e.isAltDown());
+					return;
+				}
 				// In snap mode, disable rotation dragging
 				if (caliperManager != null && caliperManager.isSnapModeActive()) {
 					return;  // Don't process rotation dragging in snap mode
@@ -455,6 +510,10 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 
 			@Override
 			public void mouseReleased(MouseEvent e) {
+				if (shapeDragging) {
+					shapeDragging = false;
+					ignoreClick = shapeHandles.release();
+				}
 				if (caliperManager != null) {
 					caliperManager.handleMouseReleased();
 				}
@@ -480,6 +539,18 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 
 				@Override
 				public void mouseMoved(MouseEvent e) {
+					if (shapeHandles != null && !is3d) {
+						Point p0 = e.getPoint();
+						Point p1 = getViewport().getViewPosition();
+						int x = p0.x + p1.x;
+						int y = p0.y + p1.y;
+						if (insertPoints.hover(x, y)) {
+							figure.repaint();
+						}
+						shapeHandleCursor = insertPoints.jointAt(x, y) != null
+								? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR) : shapeHandles.cursorAt(x, y);
+						getViewport().setCursor(getViewportCursor());
+					}
 					if (caliperManager != null && !is3d) {
 						Point p0 = e.getPoint();
 						Point p1 = getViewport().getViewPosition();
@@ -662,6 +733,9 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		}
 		if (!is3d && caliperManager != null && caliperManager.isAnyLineHovered()) {
 			return Cursor.getPredefinedCursor(Cursor.HAND_CURSOR);
+		}
+		if (!is3d && shapeHandleCursor != null) {
+			return shapeHandleCursor;
 		}
 		return Cursor.getDefaultCursor();
 	}
@@ -1014,6 +1088,8 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 
 		if (flightResults != null) {
 			add(new SingleRowScrollPane(flightResults, this::revalidate), "span, growx, wmin 0, wrap");
+		}
+		if (flightResults != null || shapeHandles != null) {
 			document.addDocumentChangeListener(event -> {
 				if (event instanceof SimulationChangeEvent) {
 					SwingUtilities.invokeLater(this::refreshFlightResults);
@@ -1567,6 +1643,9 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 				listener.run();
 			}
 		}
+		if (shapeHandles != null) {
+			shapeHandles.setStability(length > 0 ? (cpx - cgx) / CaliberUnit.calculateCaliber(curConfig) : Double.NaN);
+		}
 		boolean revisionChanged = false;
 		if (flightResults != null) {
 			revisionChanged = flightResults.observeDesign(document,
@@ -1746,7 +1825,7 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 	}
 
 	private void refreshFlightResults() {
-		if (flightResults == null) {
+		if (flightResults == null && shapeHandles == null) {
 			return;
 		}
 		if (!SwingUtilities.isEventDispatchThread()) {
@@ -1755,14 +1834,16 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		}
 		FlightConfiguration config = document.getSelectedConfiguration();
 		String name = config.getName();
-		flightResults.setEjectionDelay(lastMotorEjectionDelay(config));
-		flightResults.setLimits(flightLimits((SwingPreferences) Application.getPreferences()));
+		if (flightResults != null) {
+			flightResults.setEjectionDelay(lastMotorEjectionDelay(config));
+			flightResults.setLimits(flightLimits((SwingPreferences) Application.getPreferences()));
+		}
 		if (!((SwingPreferences) Application.getPreferences()).computeFlightInBackground()) {
-			flightResults.showResult(name, trans.get("FlightStrip.Disabled"), null);
+			showFlightResult(name, trans.get("FlightStrip.Disabled"), null, null);
 			return;
 		}
 		if (!config.hasMotors()) {
-			flightResults.showResult(name, trans.get("FlightStrip.NoMotors"), null);
+			showFlightResult(name, trans.get("FlightStrip.NoMotors"), null, null);
 			return;
 		}
 		for (Simulation sim : document.getSimulations()) {
@@ -1770,15 +1851,24 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 				continue;
 			}
 			if (backgroundSimulationWorker != null && backgroundSimulationWorker.sims.contains(sim)) {
-				flightResults.showResult(name, trans.get("RocketInfo.Calculating"), null);
+				showFlightResult(name, trans.get("RocketInfo.Calculating"), null, null);
 			} else {
 				Simulation.Status state = sim.getStatus();
-				flightResults.showResult(name, state.toString(), sim,
+				showFlightResult(name, state.toString(), sim,
 						Simulation.isStatusUpToDate(state) ? sim.getSimulatedData() : null);
 			}
 			return;
 		}
-		flightResults.showResult(name, trans.get("FlightStrip.NoSimulation"), null);
+		showFlightResult(name, trans.get("FlightStrip.NoSimulation"), null, null);
+	}
+
+	private void showFlightResult(String name, String state, Simulation sim, FlightData data) {
+		if (flightResults != null) {
+			flightResults.showResult(name, state, sim, data);
+		}
+		if (shapeHandles != null) {
+			shapeHandles.setApogee(data == null ? Double.NaN : data.getMaxAltitude());
+		}
 	}
 
 	/**
@@ -1986,10 +2076,10 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 			backgroundSimulationWorker = null;
 			extraText.setFlightData(FlightData.NaN_DATA);
 			extraText.setCalculatingData(false);
-			if (flightResults != null) {
+			if (flightResults != null || shapeHandles != null) {
 				FlightConfiguration config = document.getSelectedConfiguration();
 				if (config.getId().equals(simulation.getFlightConfigurationId())) {
-					flightResults.showResult(config.getName(), trans.get("FlightStrip.Failed"), null);
+					showFlightResult(config.getName(), trans.get("FlightStrip.Failed"), null, null);
 				} else {
 					refreshFlightResults();
 				}
@@ -2653,6 +2743,9 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 	public void valueChanged(TreeSelectionEvent e) {
 		TreePath[] paths = selectionModel.getSelectionPaths();
 		if (paths == null || paths.length == 0) {
+			if (shapeHandles != null) {
+				shapeHandles.setComponent(null);
+			}
 			figure.setSelection(null);
 			figure3d.setSelection(null);
 			if (contributions != null) {
@@ -2664,6 +2757,9 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		RocketComponent[] components = new RocketComponent[paths.length];
 		for (int i = 0; i < paths.length; i++)
 			components[i] = (RocketComponent) paths[i].getLastPathComponent();
+		if (shapeHandles != null) {
+			shapeHandles.setComponent(components.length == 1 ? components[0] : null);
+		}
 		figure.setSelection(components);
 
 		figure3d.setSelection(components);
