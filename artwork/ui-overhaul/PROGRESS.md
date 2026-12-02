@@ -27,23 +27,22 @@ Shared state for any agent working on the overhaul. Read this, `AGENTS.md`, `CON
 | Step | Branch | PR | Status |
 |---|---|---|---|
 | 1a Docked inspector | `ui/01a-docked-inspector` | #1 | Merged. Pref "Edit components in a panel docked in the main window" (on by default) keeps the old dialog available. |
-| 1b Sections, placement sentence, computed values | `ui/01b-inspector-sections` | none yet | Work in progress, pushed, **not compiled or tested yet**. See below. |
+| 1b Sections, placement sentence, computed values | `ui/01b-inspector-sections` | [#2](https://github.com/jwakey/BetterOpenRocket/pull/2) | Merged as `69039eec9`. Next is Step 1c. |
 | 1c Multi-select mixed state (#2190) | not started | | Design notes below. |
 | 2 to 10 | not started | | |
 
-### 1b: what is done and what is left
+### 1b implementation and verification
 
-Done in commit "WIP: Show inspector tabs as sections with a placement sentence":
-- `RocketComponentConfig.showTabsAsSections()`: tabs become `CollapsiblePanel` sections; expanded state saved per section title (`ComponentInspector.SectionExpanded.<title>`); the Override tab is titled "Mass and overrides"; the `PlacementPanel` moves out of the first tab into its own "Placement" section after the first.
+Delivered in PR #2:
+- `RocketComponentConfig.showTabsAsSections()` converts tabs into collapsible sections and saves their expanded state per title. The Override tab is titled "Mass and overrides". Placement gets its own section after the first, including on parallel stages where its controls previously lived in the second tab.
 - Computed mass and CG labels ("Computed: %s") beside the overrides, refreshed in `updateFields()`.
 - `PlacementPanel.useSentenceForm()`: sentence ("The top of Fins is 5 mm aft of the bottom of Body tube."), offset, "Measured from" combo, and station from the tip via `getAxialOffset(AxialMethod.ABSOLUTE)`. Extra rows that panels add into the placement panel (fin rotation, packed length and so on) are kept with their original MigLayout constraints.
 - `ComponentInspectorPanel` calls `showTabsAsSections()`; tab memory removed.
 - New tests in `ComponentInspectorPanelTest`: sections and placement order, expanded state remembered, sentence key follows the component, fin rotation kept, computed labels shown.
 
-Left to do:
-1. Compile and run `ComponentInspectorPanelTest`, then both suites.
-2. Check every component type by eye in `gradlew.bat run` (narrow inspector widths too; issue #2789 says panels must scroll, not overlap).
-3. Squash or reword the WIP commit into atomic commits, open the PR, merge.
+Windows verification on December 2: all ten inspector tests pass, including changing the placement reference through its dropdown, remembering a collapsed section, and placing the parallel-stage controls after Separation. Rendered 22 component types in a 360 by 700 Swing test window. Wide forms use horizontal scrolling. These snapshots cover the inspector in a test window. Full-workspace interaction on Linux and macOS remains unverified.
+
+`gradlew.bat core:test` passed 1,763 tests. The first full Swing run timed out in Photo Studio's transparent-background test during window disposal. The seven Photo Studio golden tests passed together in a fresh JVM. On the final code, the remaining Swing suite with only that class excluded passed 539 tests and skipped one platform-specific font metrics case. Together the two runs passed 546 Swing tests.
 
 ### 1c design notes (not started)
 
