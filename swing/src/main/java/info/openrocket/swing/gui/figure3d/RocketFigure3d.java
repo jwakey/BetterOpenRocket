@@ -133,11 +133,29 @@ public class RocketFigure3d extends JPanel implements SharedCanvasRenderSchedule
 		}
 	}
 
+	/** Prepares recorded-flight poses on the render thread and paints their telemetry on the HUD. */
+	public interface FlightView {
+		void prepareFrame(Scene3DOrchestrator scene);
+		void paintOverlay(Graphics2D graphics, int width, int height);
+	}
+
+	private final FlightView flightView;
+
 	public RocketFigure3d(OpenRocketDocument document) {
+		this(document, null);
+	}
+
+	public RocketFigure3d(OpenRocketDocument document, FlightView flightView) {
+		this.flightView = flightView;
 		this.document = document;
 		this.rocketInfo = new RocketInfo(document.getRocket().getSelectedConfiguration());
 		this.rocketInfo.set3DView(true);
-		this.hudPanel = new HUDPanel(document, rocketInfo);
+		this.hudPanel = flightView == null ? new HUDPanel(document, rocketInfo) : new HUDPanel(document, rocketInfo) {
+			@Override
+			protected void paintComponent(java.awt.Graphics g) {
+				flightView.paintOverlay((Graphics2D) g, getWidth(), getHeight());
+			}
+		};
 		this.enable3d = is3dEnabled();
 		setLayout(new BorderLayout());
 		setBackground(getBackgroundColor());
@@ -179,6 +197,9 @@ public class RocketFigure3d extends JPanel implements SharedCanvasRenderSchedule
 					System.getProperty("os.name"), System.getProperty("os.arch"), e);
 			showGLInitFailureUI(null);
 			return;
+		}
+		if (flightView != null) {
+			panel.setFramePreparation(flightView::prepareFrame);
 		}
 		panel.setPanModeEnabled(panModeEnabled);
 		// Mark dirty whenever the user interacts (drag, scroll, resize, key) so the
