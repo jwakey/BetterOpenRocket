@@ -51,6 +51,11 @@ import info.openrocket.swing.gui.figureelements.RocketInfo;
 import info.openrocket.swing.gui.figureelements.RocketInfoContextHelper;
 import info.openrocket.swing.gui.main.BasicFrame;
 import info.openrocket.swing.gui.main.componenttree.ComponentTreeModel;
+import info.openrocket.swing.gui.simulation.SimulationConfigDialog;
+import info.openrocket.core.rocketcomponent.FinSet;
+import info.openrocket.core.rocketcomponent.RecoveryDevice;
+import java.util.EnumMap;
+import java.util.Map;
 import info.openrocket.core.unit.UnitGroup;
 import info.openrocket.swing.gui.adaptors.DoubleModel;
 import info.openrocket.swing.gui.components.UnitSelector;
@@ -332,6 +337,9 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		this.basicFrame = basicFrame;
 		flightResults = basicFrame != null && ((SwingPreferences) Application.getPreferences()).isFlightResultsStripEnabled()
 				? new FlightResultsStrip() : null;
+		if (flightResults != null) {
+			flightResults.setLimitAction(this::showLimitSource);
+		}
 		Rocket rkt = document.getRocket();
 
 
@@ -1702,6 +1710,7 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		FlightConfiguration config = document.getSelectedConfiguration();
 		String name = config.getName();
 		flightResults.setEjectionDelay(lastMotorEjectionDelay(config));
+		flightResults.setLimits(flightLimits((SwingPreferences) Application.getPreferences()));
 		if (!((SwingPreferences) Application.getPreferences()).computeFlightInBackground()) {
 			flightResults.showResult(name, trans.get("FlightStrip.Disabled"), null);
 			return;
@@ -1724,6 +1733,56 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 			return;
 		}
 		flightResults.showResult(name, trans.get("FlightStrip.NoSimulation"), null);
+	}
+
+	private static Map<FlightResultsStrip.Limit, Double> flightLimits(SwingPreferences preferences) {
+		Map<FlightResultsStrip.Limit, Double> limits = new EnumMap<>(FlightResultsStrip.Limit.class);
+		limits.put(FlightResultsStrip.Limit.RAIL_EXIT, preferences.getFlightLimitMinRailExit());
+		limits.put(FlightResultsStrip.Limit.MIN_STABILITY, preferences.getFlightLimitMinStability());
+		limits.put(FlightResultsStrip.Limit.MAX_STABILITY, preferences.getFlightLimitMaxStability());
+		limits.put(FlightResultsStrip.Limit.LANDING, preferences.getFlightLimitMaxLandingSpeed());
+		limits.put(FlightResultsStrip.Limit.CEILING, preferences.getFlightLimitCeiling());
+		return limits;
+	}
+
+	/**
+	 * Show the part or setting that most directly controls the value behind a broken limit: the launch guide in
+	 * the flight's simulation settings for rail exit speed, the fins for stability, the recovery device for landing
+	 * speed, and the motor mount for apogee.
+	 */
+	private void showLimitSource(FlightResultsStrip.Limit limit) {
+		FlightConfiguration config = document.getSelectedConfiguration();
+		if (limit == FlightResultsStrip.Limit.RAIL_EXIT) {
+			for (Simulation sim : document.getSimulations()) {
+				if (config.getId().equals(sim.getFlightConfigurationId())) {
+					SimulationConfigDialog dialog = new SimulationConfigDialog(
+							SwingUtilities.getWindowAncestor(this), document, false, sim);
+					dialog.switchToSettingsTab();
+					dialog.setVisible(true);
+					return;
+				}
+			}
+			return;
+		}
+		RocketComponent target = switch (limit) {
+			case MIN_STABILITY, MAX_STABILITY -> firstActive(config, FinSet.class);
+			case LANDING -> firstActive(config, RecoveryDevice.class);
+			case CEILING -> config.getActiveMotors().stream()
+					.map(motor -> (RocketComponent) motor.getMount()).findFirst().orElse(null);
+			default -> null;
+		};
+		if (target != null && selectionModel != null) {
+			selectionModel.setSelectionPath(ComponentTreeModel.makeTreePath(target));
+		}
+	}
+
+	private static RocketComponent firstActive(FlightConfiguration config, Class<? extends RocketComponent> type) {
+		for (RocketComponent c : config.getActiveComponents()) {
+			if (type.isInstance(c)) {
+				return c;
+			}
+		}
+		return null;
 	}
 
 	/**
