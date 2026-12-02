@@ -28,8 +28,10 @@ Shared state for any agent working on the overhaul. Read this, `AGENTS.md`, `CON
 |---|---|---|---|
 | 1a Docked inspector | `ui/01a-docked-inspector` | #1 | Merged. Pref "Edit components in a panel docked in the main window" (on by default) keeps the old dialog available. |
 | 1b Sections, placement sentence, computed values | `ui/01b-inspector-sections` | [#2](https://github.com/jwakey/BetterOpenRocket/pull/2) | Merged as `69039eec9`. |
-| 1c Multi-select mixed state (#2190) | `ui/01c-mixed-selection` | [#3](https://github.com/jwakey/BetterOpenRocket/pull/3) | Merged as `18d4ab116`. Next is Step 2, the live flight strip and edit history. |
-| 2 to 10 | not started | | |
+| 1c Multi-select mixed state (#2190) | `ui/01c-mixed-selection` | [#3](https://github.com/jwakey/BetterOpenRocket/pull/3) | Merged as `18d4ab116`. |
+| 2a Flight results strip | `ui/02a-flight-results` | [#4](https://github.com/jwakey/BetterOpenRocket/pull/4) | Merged as `5a48d3ddb`. Enable the strip in General preferences and open a new design window. |
+| 2 remaining | not started | | Edit deltas and history, stability range, drift, configured ejection delay, limits and warning actions. |
+| 3 to 10 | not started | | |
 
 ### 1b implementation and verification
 
@@ -51,6 +53,12 @@ Decimal spinners compare the selected components in the active display unit and 
 Different fin shapes share controls for count, cant, thickness, cross section, placement, rotation, materials, fillets and fin tabs. The elliptical editor adds its own shape dimensions. Inspector tests cover invalid input, a shared length edit with undo and redo, and unifying different fin cross sections with undo.
 
 Windows verification passed 1,763 core tests and 548 Swing tests across runs. One platform-specific font test skipped. The combined Swing run stalled in live graphics, and the per-class retry timed out during render-window cleanup. The two remaining MSAA cases passed individually in fresh JVMs.
+
+### 2a implementation and verification
+
+The optional row under the drawing shows the selected configuration, simulation status, apogee, rail exit speed, maximum speed, maximum Mach, maximum acceleration, optimum delay and landing speed. The original overlay remains available while Step 2 is in progress. The next change should associate completed results with undoable edits so the strip can show deltas and session history.
+
+Windows checks passed 1,763 core tests and 529 Swing tests. Live OpenGL tests were excluded and one platform-specific font test skipped. A rendered-design check verified the strip against a completed background simulation, a new result after a tube length edit, and clearing the result on switching to a motorless configuration.
 
 ## Local leftovers on Joe's machine (not needed by other agents)
 
