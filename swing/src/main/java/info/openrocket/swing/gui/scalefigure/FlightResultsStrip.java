@@ -39,10 +39,10 @@ import info.openrocket.swing.gui.util.Icons;
 import net.miginfocom.swing.MigLayout;
 
 /** Summary of the selected flight, using the same simulation as the design view. */
-class FlightResultsStrip extends JPanel {
+public class FlightResultsStrip extends JPanel {
 	private static final Translator trans = Application.getTranslator();
 
-	enum Metric {
+	public enum Metric {
 		APOGEE("RocketInfo.Apogee", UnitGroup.UNITS_DISTANCE, FlightData::getMaxAltitude),
 		MIN_STABILITY("FlightStrip.MinStability", UnitGroup.UNITS_STABILITY_CALIBERS,
 				data -> stabilityInFlight(data, true)),
@@ -65,10 +65,20 @@ class FlightResultsStrip extends JPanel {
 			this.units = units;
 			this.value = value;
 		}
+
+		/** Returns the units the value is shown in. */
+		public UnitGroup units() {
+			return units;
+		}
+
+		/** Returns the value of a flight, or NaN if unknown. */
+		public double of(FlightData data) {
+			return data == null ? Double.NaN : value.applyAsDouble(data);
+		}
 	}
 
 	/** A user limit that a flight can break. */
-	enum Limit {
+	public enum Limit {
 		RAIL_EXIT(Metric.RAIL_EXIT, true, "FlightStrip.Limit.AtLeast", "FlightStrip.Warn.RailExit"),
 		MIN_STABILITY(Metric.MIN_STABILITY, true, "FlightStrip.Limit.AtLeast", "FlightStrip.Warn.MinStability"),
 		MAX_STABILITY(Metric.MAX_STABILITY, false, "FlightStrip.Limit.AtMost", "FlightStrip.Warn.MaxStability"),
@@ -87,8 +97,18 @@ class FlightResultsStrip extends JPanel {
 			this.warningText = warningText;
 		}
 
+		/** Returns the value this limit checks. */
+		public Metric metric() {
+			return metric;
+		}
+
+		/** Returns the translation key of the limit, such as "need at least %s". */
+		public String limitText() {
+			return limitText;
+		}
+
 		/** Whether the value breaks the limit. Zero or unknown limits and unknown values never do. */
-		boolean isBrokenBy(double value, double limit) {
+		public boolean isBrokenBy(double value, double limit) {
 			if (!(limit > 0) || !Double.isFinite(value)) {
 				return false;
 			}

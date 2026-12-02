@@ -39,6 +39,14 @@ class MatrixEditor extends JPanel {
 	private final Runnable changed;
 
 	MatrixEditor(OpenRocketDocument document, FlightConfigurationId id, int column, Runnable changed) {
+		this(document, id, column, null, changed);
+	}
+
+	/**
+	 * @param part	the part to edit, or null to offer a choice of the parts the column covers
+	 */
+	MatrixEditor(OpenRocketDocument document, FlightConfigurationId id, int column, RocketComponent part,
+			Runnable changed) {
 		super(new MigLayout("fillx, wrap 1", "[grow,fill]"));
 		this.document = document;
 		this.id = id;
@@ -48,14 +56,18 @@ class MatrixEditor extends JPanel {
 			return;
 		}
 		JComboBox<RocketComponent> parts = new JComboBox<>();
-		for (var part : document.getRocket().getFlightConfiguration(id).getActiveComponents()) {
-			if (((column == 2 || column == 3) && part instanceof MotorMount m && m.isMotorMount())
-					|| (column == 4 && part instanceof RecoveryDevice)
-					|| (column == 5 && part instanceof AxialStage stage && stage.getStageNumber() > 0)) {
-				parts.addItem(part);
+		for (var candidate : document.getRocket().getFlightConfiguration(id).getActiveComponents()) {
+			if (((column == 2 || column == 3) && candidate instanceof MotorMount m && m.isMotorMount())
+					|| (column == 4 && candidate instanceof RecoveryDevice)
+					|| (column == 5 && candidate instanceof AxialStage stage && stage.getStageNumber() > 0)) {
+				parts.addItem(candidate);
 			}
 		}
-		add(parts);
+		if (part != null) {
+			parts.setSelectedItem(part);
+			parts.setVisible(false);
+		}
+		add(parts, "hidemode 3");
 		add(fields);
 		parts.addActionListener(e -> partEditor((RocketComponent) parts.getSelectedItem(), column));
 		partEditor((RocketComponent) parts.getSelectedItem(), column);

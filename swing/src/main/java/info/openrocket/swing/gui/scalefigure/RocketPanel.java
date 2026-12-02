@@ -2248,7 +2248,7 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		contributionListeners.remove(listener);
 	}
 
-	static Map<FlightResultsStrip.Limit, Double> flightLimits(SwingPreferences preferences) {
+	public static Map<FlightResultsStrip.Limit, Double> flightLimits(SwingPreferences preferences) {
 		Map<FlightResultsStrip.Limit, Double> limits = new EnumMap<>(FlightResultsStrip.Limit.class);
 		limits.put(FlightResultsStrip.Limit.RAIL_EXIT, preferences.getFlightLimitMinRailExit());
 		limits.put(FlightResultsStrip.Limit.MIN_STABILITY, preferences.getFlightLimitMinStability());
