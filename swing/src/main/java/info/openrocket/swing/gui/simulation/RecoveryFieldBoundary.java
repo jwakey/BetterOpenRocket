@@ -77,7 +77,8 @@ public final class RecoveryFieldBoundary {
 		return Double.isFinite(twiceArea) && twiceArea != 0;
 	}
 
-	int countInside(List<LandingPoint> landings) {
+	/** Returns how many landings are inside the field or on its edge; none if no field is drawn. */
+	public int countInside(List<LandingPoint> landings) {
 		List<Vertex> outline = vertices;
 		if (outline.isEmpty()) {
 			return 0;

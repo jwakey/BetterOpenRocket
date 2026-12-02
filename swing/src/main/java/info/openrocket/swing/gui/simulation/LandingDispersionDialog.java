@@ -87,6 +87,8 @@ public final class LandingDispersionDialog extends JDialog {
 
 	private AnalysisWorker worker;
 	private MonteCarloSettings settingsAtLastSave;
+	/** Called after saving, when the dialog only edits the settings and does not run the analysis */
+	private Runnable onSaved;
 
 	public LandingDispersionDialog(Window owner, Simulation simulation) {
 		super(owner, String.format(trans.get("LandingDispersionDlg.title"), simulation.getName()),
@@ -345,6 +347,12 @@ public final class LandingDispersionDialog extends JDialog {
 		if (settings == null) {
 			return;
 		}
+		if (onSaved != null) {
+			saveSettings(settings);
+			dispose();
+			onSaved.run();
+			return;
+		}
 		if (settings.getUncertainties().isEmpty()) {
 			int answer = JOptionPane.showConfirmDialog(this,
 					trans.get("LandingDispersionDlg.msg.noUncertainties"),
@@ -512,7 +520,58 @@ public final class LandingDispersionDialog extends JDialog {
 				: cachedResult != null ? cachedResult.getSettings() : null;
 	}
 
-	static void persistSettings(Simulation simulation, MonteCarloSettings settings) {
+	/**
+	 * Opens the dialog to edit what varies from run to run, without running the analysis.
+	 *
+	 * @param saved	called after the settings are saved to the simulation
+	 */
+	public static void editSettings(Window owner, Simulation simulation, Runnable saved) {
+		LandingDispersionDialog dialog = new LandingDispersionDialog(owner, simulation);
+		dialog.onSaved = saved;
+		dialog.runButton.setText(trans.get("dlg.but.ok"));
+		dialog.plotCachedButton.setVisible(false);
+		dialog.setVisible(true);
+	}
+
+	/** Returns the settings a flight starts with: the default spread of every input. */
+	public static MonteCarloSettings defaultSettings(int seed) {
+		MonteCarloSettings.Builder builder = MonteCarloSettings.builder()
+				.runCount(MonteCarloSettings.DEFAULT_RUN_COUNT)
+				.seed(seed)
+				.threadCount(Math.max(1, SwingPreferences.getMaxThreadCount()));
+		for (ParameterRow row : createParameterRows()) {
+			builder.uncertainty(row.parameter, row.distribution, row.spread * row.internalUnitsPerDisplayUnit);
+		}
+		return builder.build();
+	}
+
+	/** Returns the name of an input that varies, such as "Wind speed". */
+	public static String parameterName(MonteCarloParameter parameter) {
+		for (ParameterRow row : createParameterRows()) {
+			if (row.parameter == parameter) {
+				return row.name;
+			}
+		}
+		return parameter.name();
+	}
+
+	/** Returns a spread in the units the setup dialog shows it in, such as "1 m/s" or "5 %". */
+	public static String spreadText(MonteCarloParameter parameter, double spread) {
+		for (ParameterRow row : createParameterRows()) {
+			if (row.parameter == parameter) {
+				double shown = spread / row.internalUnitsPerDisplayUnit;
+				return new java.text.DecimalFormat("0.###").format(shown) + " " + row.unit;
+			}
+		}
+		return Double.toString(spread);
+	}
+
+	/** Returns the short name of a distribution, such as "Normal". */
+	public static String distributionName(MonteCarloDistribution distribution) {
+		return distributionLabel(distribution);
+	}
+
+	public static void persistSettings(Simulation simulation, MonteCarloSettings settings) {
 		MonteCarloSettings current = simulation.getLandingDispersionSettings();
 		if (current == null || !LandingDispersionAnalysisCache.settingsMatch(current, settings)) {
 			simulation.setLandingDispersionSettings(settings);
