@@ -507,6 +507,9 @@ private static final Translator trans = Application.getTranslator();
 	/** Whether the Configurations workspace shows the tables rather than the matrix */
 	private boolean configurationTablesShown;
 	private static final String MATRIX_CARD = "matrix";
+	private static final String PICKER_CARD = "picker";
+	/** The motor picker covering the Configurations workspace, or null */
+	private java.awt.Component pickerCard;
 	private static final String TABLES_CARD = "tables";
 	/** The split between the outline and the drawing in the workspace shell */
 	private JSplitPane outlineSplit;
@@ -628,6 +631,14 @@ private static final Translator trans = Application.getTranslator();
 		stateChanged(null);
 	}
 
+	/** Pins a flight to the flight plots, such as a motor candidate's, and shows them. */
+	private void pinFlight(Simulation simulation) {
+		showWorkspace(Workspace.FLIGHT);
+		if (flightAnalysis != null && simulation != null) {
+			flightAnalysis.pin(simulation);
+		}
+	}
+
 	/** Shows the motor and simulation tables of the Configurations workspace, or the matrix. */
 	private void showConfigurationTables(boolean tables) {
 		if (configurationCards == null) {
@@ -716,6 +727,20 @@ private static final Translator trans = Application.getTranslator();
 
 	public void showMotorPicker(FlightConfigurationId id, List<MotorMount> mounts) {
 		if (mounts.isEmpty() || (id.equals(pickerConfiguration) && mounts.equals(pickerMounts))) return;
+		if (shell && configurationCards != null) {
+			// The picker covers the Configurations workspace, as wide as its candidates table needs
+			pickerConfiguration = id;
+			pickerMounts = List.copyOf(mounts);
+			if (pickerCard != null) {
+				configurationCards.remove(pickerCard);
+			}
+			pickerCard = new info.openrocket.swing.gui.dialogs.motor.MotorCandidatesPanel(document, id, mounts.get(0),
+					this::closeMotorPicker, this::pinFlight);
+			configurationCards.add(pickerCard, PICKER_CARD);
+			((CardLayout) configurationCards.getLayout()).show(configurationCards, PICKER_CARD);
+			showWorkspace(Workspace.CONFIGURATIONS);
+			return;
+		}
 		if (shell) {
 			pickerConfiguration = id;
 			pickerMounts = List.copyOf(mounts);
@@ -735,6 +760,14 @@ private static final Translator trans = Application.getTranslator();
 
 	void closeMotorPicker() {
 		if (pickerConfiguration == null) return;
+		if (shell && pickerCard != null) {
+			configurationCards.remove(pickerCard);
+			pickerCard = null;
+			pickerConfiguration = null;
+			pickerMounts = List.of();
+			showConfigurationTables(configurationTablesShown);
+			return;
+		}
 		if (shell) {
 			configurationsSplit.setRightComponent(null);
 			configurationsSplit.setDividerSize(0);

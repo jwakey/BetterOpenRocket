@@ -925,7 +925,8 @@ class ConfigurationMatrix extends JPanel {
 
 	/** Opens the editor of a cell in the side panel, or the docked motor picker for a motor cell. */
 	private void selectWorkspaceCell(Row row, int index) {
-		if (index >= columns.size()) return;
+		// Selections made while the matrix is hidden, such as behind the motor picker, open nothing
+		if (index >= columns.size() || !isShowing()) return;
 		Column column = columns.get(index);
 		var id = row.config.getId();
 		if (column.kind() != Kind.MOTOR) frame.closeMotorPicker();
