@@ -277,6 +277,8 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 	private RocketInfo extraText = null;
 	private final FlightResultsStrip flightResults;
 	private ContributionStrip contributions = null;
+	private ContributionData contributionData = ContributionData.EMPTY;
+	private final List<Runnable> contributionListeners = new ArrayList<>();
 
 	/* Caliper tool */
 	private CaliperManager caliperManager = null;
@@ -1551,12 +1553,18 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 			// map the 3D value into the 2D Display Panel
 			cgy = cg.getY() * Math.cos(rotation) + cg.getZ() * Math.sin(rotation);
 		}
+		boolean sideOrTop = !is3d && figure.getCurrentViewType() != RocketPanel.VIEW_TYPE.BackView;
 		if (contributions != null) {
-			boolean sideOrTop = !is3d && figure.getCurrentViewType() != RocketPanel.VIEW_TYPE.BackView;
 			contributions.setVisible(sideOrTop);
-			if (sideOrTop) {
-				contributions.setData(length > 0 ? ContributionData.compute(curConfig, conditions,
-						aerodynamicCalculator, cgx, cpx) : ContributionData.EMPTY);
+		}
+		if ((contributions != null && sideOrTop) || !contributionListeners.isEmpty()) {
+			contributionData = length > 0 ? ContributionData.compute(curConfig, conditions,
+					aerodynamicCalculator, cgx, cpx) : ContributionData.EMPTY;
+			if (contributions != null) {
+				contributions.setData(contributionData);
+			}
+			for (Runnable listener : new ArrayList<>(contributionListeners)) {
+				listener.run();
 			}
 		}
 		boolean revisionChanged = false;
@@ -1755,6 +1763,27 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 			return;
 		}
 		flightResults.showResult(name, trans.get("FlightStrip.NoSimulation"), null);
+	}
+
+	/**
+	 * Returns what each part contributes to mass, normal force and drag, at the conditions the drawing shows.
+	 * Kept up to date while the contribution strip shows or a listener is registered.
+	 */
+	public ContributionData getContributionData() {
+		return contributionData;
+	}
+
+	/** Register something to run, on the event dispatch thread, each time the contribution data updates. */
+	public void addContributionListener(Runnable listener) {
+		boolean first = contributionListeners.isEmpty();
+		contributionListeners.add(listener);
+		if (first) {
+			SwingUtilities.invokeLater(this::updateExtras);
+		}
+	}
+
+	public void removeContributionListener(Runnable listener) {
+		contributionListeners.remove(listener);
 	}
 
 	private static Map<FlightResultsStrip.Limit, Double> flightLimits(SwingPreferences preferences) {

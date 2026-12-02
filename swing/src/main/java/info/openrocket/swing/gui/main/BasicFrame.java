@@ -279,6 +279,7 @@ private static final Translator trans = Application.getTranslator();
 		final JSplitPane inspectorSplit;
 		if (((SwingPreferences) Application.getPreferences()).isDockedComponentInspector()) {
 			componentInspector = new ComponentInspectorPanel(document, componentSelectionModel);
+			componentInspector.setContributionSource(rocketpanel);
 			inspectorSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, true, vertical, componentInspector);
 			inspectorSplit.setResizeWeight(1.0);
 			inspectorSplit.setOneTouchExpandable(true);

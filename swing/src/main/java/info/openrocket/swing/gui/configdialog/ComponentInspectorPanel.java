@@ -41,6 +41,7 @@ import info.openrocket.core.rocketcomponent.ComponentChangeListener;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.rocketcomponent.RocketComponent;
 import info.openrocket.core.startup.Application;
+import info.openrocket.swing.gui.scalefigure.RocketPanel;
 import info.openrocket.swing.gui.main.componenttree.ComponentTreeModel;
 import info.openrocket.swing.gui.util.GUIUtil;
 import info.openrocket.swing.gui.util.SwingPreferences;
@@ -75,6 +76,9 @@ public class ComponentInspectorPanel extends JPanel implements ComponentChangeLi
 	private final JLabel noSelectionLabel;
 
 	private RocketComponentConfig configurator = null;
+	private RocketPanel contributionSource = null;
+	private PartEffectPanel effectPanel = null;
+	private final Runnable contributionListener = this::updateEffect;
 	/** The component the configurator edits */
 	private RocketComponent component = null;
 	/** The other selected components, edited together with the component through its config listeners */
@@ -123,7 +127,34 @@ public class ComponentInspectorPanel extends JPanel implements ComponentChangeLi
 				.removePropertyChangeListener("permanentFocusOwner", focusListener);
 		Toolkit.getDefaultToolkit().removeAWTEventListener(mouseListener);
 		MenuSelectionManager.defaultManager().removeChangeListener(menuListener);
+		if (contributionSource != null) {
+			contributionSource.removeContributionListener(contributionListener);
+		}
 		removeConfigurator();
+	}
+
+	/**
+	 * Show, for each part, what it does to the flight, using the contributions that this drawing calculates.
+	 */
+	public void setContributionSource(RocketPanel source) {
+		if (contributionSource != null) {
+			contributionSource.removeContributionListener(contributionListener);
+		}
+		contributionSource = source;
+		if (source != null) {
+			source.addContributionListener(contributionListener);
+		}
+		rebuild();
+	}
+
+	private void updateEffect() {
+		if (effectPanel != null && component != null && contributionSource != null) {
+			effectPanel.update(component, contributionSource.getContributionData());
+		}
+	}
+
+	PartEffectPanel getEffectPanel() {
+		return effectPanel;
 	}
 
 	/**
@@ -225,6 +256,11 @@ public class ComponentInspectorPanel extends JPanel implements ComponentChangeLi
 			attachConfigListeners();
 			configurator = ComponentConfigDialog.createConfigPanel(document, component, null);
 			configurator.showTabsAsSections();
+			if (contributionSource != null) {
+				effectPanel = new PartEffectPanel();
+				configurator.addInspectorSection(trans.get("ComponentInspector.section.Effect"), effectPanel);
+				updateEffect();
+			}
 			configurator.updateFields();
 			if (!isInside(KeyboardFocusManager.getCurrentKeyboardFocusManager().getPermanentFocusOwner())) {
 				detachConfigListeners();
@@ -251,6 +287,7 @@ public class ComponentInspectorPanel extends JPanel implements ComponentChangeLi
 	}
 
 	private void removeConfigurator() {
+		effectPanel = null;
 		if (configurator != null) {
 			configurator.clearConfigListeners();
 			configurator.invalidateMe();

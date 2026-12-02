@@ -20,7 +20,7 @@ import info.openrocket.core.util.CoordinateIF;
  * What each part contributes to the rocket along its length: mass, normal force coefficient slope (CNα) and drag,
  * for the contribution strip under the side view. Positions are stations from the tip of the rocket, in meters.
  */
-final class ContributionData {
+public final class ContributionData {
 
 	/**
 	 * One part's contribution. The span covers all of the part's instances; its mass is spread evenly over it.
@@ -32,16 +32,18 @@ final class ContributionData {
 	 * @param end		station of the part's aft end
 	 * @param mass		mass of all instances, in kg
 	 * @param cna		normal force coefficient slope of all instances
+	 * @param cp		station of the part's own center of pressure, or NaN if it has no normal force
 	 * @param cd		drag coefficient of all instances
 	 */
-	record Part(RocketComponent component, String name, boolean motor, double start, double end, double mass,
-			double cna, double cd) {
+	public record Part(RocketComponent component, String name, boolean motor, double start, double end,
+			double mass, double cna, double cp, double cd) {
 		double length() {
 			return end - start;
 		}
 	}
 
-	static final ContributionData EMPTY = new ContributionData(List.of(), Double.NaN, Double.NaN);
+	static final ContributionData EMPTY = new ContributionData(List.of(), Double.NaN, Double.NaN, Double.NaN,
+			Double.NaN);
 
 	final List<Part> parts;
 	final double cg;
@@ -51,11 +53,15 @@ final class ContributionData {
 	final double totalMass;
 	final double totalCna;
 	final double totalCd;
+	final double mach;
+	final double aoa;
 
-	ContributionData(List<Part> parts, double cg, double cp) {
+	ContributionData(List<Part> parts, double cg, double cp, double mach, double aoa) {
 		this.parts = Collections.unmodifiableList(new ArrayList<>(parts));
 		this.cg = cg;
 		this.cp = cp;
+		this.mach = mach;
+		this.aoa = aoa;
 		double first = Double.POSITIVE_INFINITY;
 		double last = Double.NEGATIVE_INFINITY;
 		double mass = 0;
@@ -84,7 +90,7 @@ final class ContributionData {
 	 * @param cg			station of the rocket's CG, or NaN
 	 * @param cp			station of the rocket's CP, or NaN
 	 */
-	static ContributionData compute(FlightConfiguration config, FlightConditions conditions,
+	public static ContributionData compute(FlightConfiguration config, FlightConditions conditions,
 			AerodynamicCalculator calculator, double cg, double cp) {
 		Map<RocketComponent, AerodynamicForces> forces =
 				calculator.getForceAnalysis(config, conditions, new WarningSet());
@@ -110,11 +116,12 @@ final class ContributionData {
 			AerodynamicForces f = forces.get(component);
 			CoordinateIF partCp = f == null ? null : f.getCP();
 			double cna = partCp == null ? 0 : partCp.getWeight();
+			double ownCp = cna != 0 ? partCp.getX() : Double.NaN;
 			double cd = f == null || Double.isNaN(f.getCD()) ? 0 : f.getCD();
 			if (mass <= 0 && cna == 0 && cd == 0) {
 				continue;
 			}
-			parts.add(new Part(component, component.getName(), false, first, last, mass, cna, cd));
+			parts.add(new Part(component, component.getName(), false, first, last, mass, cna, ownCp, cd));
 		}
 
 		for (MotorConfiguration motor : config.getActiveMotors()) {
@@ -132,9 +139,9 @@ final class ContributionData {
 			}
 			// One motor per mount instance, clusters included
 			parts.add(new Part(mount, motor.getMotor().getDesignation(), true, first, last,
-					motor.getMotor().getLaunchMass() * instances.size(), 0, 0));
+					motor.getMotor().getLaunchMass() * instances.size(), 0, Double.NaN, 0));
 		}
-		return new ContributionData(parts, cg, cp);
+		return new ContributionData(parts, cg, cp, conditions.getMach(), conditions.getAOA());
 	}
 
 	/** Whether an ancestor's mass override, applied to its subcomponents, already includes this part's mass. */
@@ -177,6 +184,41 @@ final class ContributionData {
 			}
 		}
 		return density;
+	}
+
+	/** Returns the contribution of a part of the rocket, not counting its motor, or null if it has none. */
+	public Part find(RocketComponent component) {
+		for (Part part : parts) {
+			if (!part.motor && part.component == component) {
+				return part;
+			}
+		}
+		return null;
+	}
+
+	/** Returns the rocket's total mass, motors included, in kg. */
+	public double getTotalMass() {
+		return totalMass;
+	}
+
+	/** Returns the sum of the parts' normal force coefficient slopes. */
+	public double getTotalCna() {
+		return totalCna;
+	}
+
+	/** Returns the sum of the parts' positive drag coefficients. */
+	public double getTotalCd() {
+		return totalCd;
+	}
+
+	/** Returns the Mach number of the conditions the data was calculated at. */
+	public double getMach() {
+		return mach;
+	}
+
+	/** Returns the angle of attack of the conditions the data was calculated at, in radians. */
+	public double getAoa() {
+		return aoa;
 	}
 
 	/** Returns the parts whose span covers the station, in the order they were gathered. */
