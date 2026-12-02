@@ -458,6 +458,26 @@ public class OpenRocketSaverTest {
 	}
 
 	@Test
+	public void launchSiteNameRoundTripsAndCanBeUndone() throws IOException {
+		var document = OpenRocketDocumentFactory.createDocumentFromRocket(TestRockets.makeEstesAlphaIII());
+		var simulation = new Simulation(document, document.getRocket());
+		simulation.setFlightConfigurationId(TestRockets.TEST_FCID_0);
+		document.addSimulation(simulation);
+		File file = saveRocket(document, new StorageOptions());
+		assertFalse(Files.readString(file.toPath()).contains("<launchsite>"));
+		assertEquals("", loadRocket(file.getPath()).getSimulation(0).getLaunchSiteName());
+
+		document.addUndoPosition("Assign field");
+		simulation.setLaunchSiteName("West & South");
+		file = saveRocket(document, new StorageOptions());
+		assertEquals("West & South", loadRocket(file.getPath()).getSimulation(0).getLaunchSiteName());
+		document.undo();
+		assertEquals("", document.getSimulation(0).getLaunchSiteName());
+		document.redo();
+		assertEquals("West & South", document.getSimulation(0).getLaunchSiteName());
+	}
+
+	@Test
 	public void testLandingDispersionSettingsRemainAbsentUntilConfigured() throws IOException {
 		Rocket rocket = TestRockets.makeEstesAlphaIII();
 		OpenRocketDocument document = OpenRocketDocumentFactory.createDocumentFromRocket(rocket);

@@ -40,7 +40,7 @@ import net.miginfocom.swing.MigLayout;
 class FlightResultsStrip extends JPanel {
 	private static final Translator trans = Application.getTranslator();
 
-	private enum Metric {
+	enum Metric {
 		APOGEE("RocketInfo.Apogee", UnitGroup.UNITS_DISTANCE, FlightData::getMaxAltitude),
 		MIN_STABILITY("FlightStrip.MinStability", UnitGroup.UNITS_STABILITY_CALIBERS,
 				data -> stabilityInFlight(data, true)),

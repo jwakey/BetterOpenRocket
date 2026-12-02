@@ -58,6 +58,7 @@ import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 import javax.swing.border.BevelBorder;
 import javax.swing.event.ChangeEvent;
+import javax.swing.event.ChangeListener;
 import javax.swing.event.MenuEvent;
 import javax.swing.event.MenuListener;
 import javax.swing.event.PopupMenuEvent;
@@ -185,6 +186,8 @@ private static final Translator trans = Application.getTranslator();
 	private final Rocket rocket;
 
 	private JTabbedPane tabbedPane;
+	private JTabbedPane flightWorkspace;
+	private ConfigurationMatrix matrix;
 	private RocketPanel rocketpanel;
 	private ComponentTree tree = null;
 	private final JPopupMenu popupMenu;
@@ -260,8 +263,18 @@ private static final Translator trans = Application.getTranslator();
 		flightConfigurationPanel = new FlightConfigurationPanel(this, document);
 		tabbedPane = new JTabbedPane();
 		tabbedPane.addTab(trans.get("BasicFrame.tab.Rocketdesign"), null, designPanel);
-		tabbedPane.addTab(trans.get("BasicFrame.tab.Flightconfig"), null, flightConfigurationPanel);
-		tabbedPane.addTab(trans.get("BasicFrame.tab.Flightsim"), null, simulationPanel);
+		if (((SwingPreferences) prefs).isConfigurationMatrixEnabled()) {
+			flightWorkspace = new JTabbedPane();
+			matrix = new ConfigurationMatrix(this, document);
+			flightWorkspace.addTab(trans.get("Matrix.title"), matrix);
+			flightWorkspace.addTab(trans.get("BasicFrame.tab.Flightconfig"), flightConfigurationPanel);
+			flightWorkspace.addTab(trans.get("BasicFrame.tab.Flightsim"), simulationPanel);
+			tabbedPane.addTab(trans.get("Matrix.workspace"), flightWorkspace);
+			flightWorkspace.addChangeListener(this::stateChanged);
+		} else {
+			tabbedPane.addTab(trans.get("BasicFrame.tab.Flightconfig"), null, flightConfigurationPanel);
+			tabbedPane.addTab(trans.get("BasicFrame.tab.Flightsim"), null, simulationPanel);
+		}
 
 		//	Add change listener to catch when the tabs are changed.  This is to run simulations
 		//	automatically when the simulation tab is selected.
@@ -293,6 +306,35 @@ private static final Translator trans = Application.getTranslator();
 			componentInspector = null;
 			inspectorSplit = null;
 			this.add(vertical);
+		}
+
+		// Give the matrix its own workspace; restore the design dividers when leaving it.
+		if (flightWorkspace != null) {
+			ChangeListener matrixLayout = new ChangeListener() {
+				private int drawingDivider;
+				private int sideDivider;
+				private final int dividerSize = vertical.getDividerSize();
+
+				@Override
+				public void stateChanged(ChangeEvent event) {
+					boolean showDesign = !isConfigurationMatrixSelected();
+					if (rocketpanel.isVisible() == showDesign) return;
+					if (!showDesign) {
+						drawingDivider = vertical.getDividerLocation();
+						if (inspectorSplit != null) sideDivider = inspectorSplit.getDividerLocation();
+					}
+					rocketpanel.setVisible(showDesign);
+					vertical.setDividerSize(showDesign ? dividerSize : 0);
+					vertical.setDividerLocation(showDesign ? drawingDivider : vertical.getHeight());
+					if (inspectorSplit != null) {
+						componentInspector.setVisible(showDesign);
+						inspectorSplit.setDividerSize(showDesign ? dividerSize : 0);
+						inspectorSplit.setDividerLocation(showDesign ? sideDivider : inspectorSplit.getWidth());
+					}
+				}
+			};
+			tabbedPane.addChangeListener(matrixLayout);
+			flightWorkspace.addChangeListener(matrixLayout);
 		}
 
 		// Populate the popup menu
@@ -428,7 +470,7 @@ private static final Translator trans = Application.getTranslator();
 		}
 		inspectorSplit.setDividerLocation(inspectorSplit.getWidth() - width - inspectorSplit.getDividerSize());
 		inspectorSplit.addPropertyChangeListener(JSplitPane.DIVIDER_LOCATION_PROPERTY, e -> {
-			if (inspectorSplit.isShowing()) {
+			if (inspectorSplit.isShowing() && inspectorSplit.getRightComponent().isVisible()) {
 				preferences.setComponentInspectorWidth(inspectorSplit.getWidth() - inspectorSplit.getDividerLocation()
 						- inspectorSplit.getDividerSize());
 			}
@@ -1526,10 +1568,24 @@ private static final Translator trans = Application.getTranslator();
 	 * @param tab	one of {@link #DESIGN_TAB}, {@link #FLIGHT_CONFIGURATION_TAB} or {@link #SIMULATION_TAB}.
 	 */
 	public void selectTab(int tab) {
-		tabbedPane.setSelectedIndex(tab);
+		if (flightWorkspace != null && tab != DESIGN_TAB) {
+			flightWorkspace.setSelectedComponent(tab == SIMULATION_TAB ? simulationPanel : matrix);
+			tabbedPane.setSelectedComponent(flightWorkspace);
+		} else {
+			tabbedPane.setSelectedIndex(tab);
+		}
+	}
+
+	public boolean isConfigurationMatrixSelected() {
+		return flightWorkspace != null && tabbedPane.getSelectedComponent() == flightWorkspace
+				&& flightWorkspace.getSelectedComponent() == matrix;
 	}
 
 	public int getSelectedTab() {
+		if (flightWorkspace != null && tabbedPane.getSelectedComponent() == flightWorkspace
+				&& flightWorkspace.getSelectedComponent() == simulationPanel) {
+			return SIMULATION_TAB;
+		}
 		return tabbedPane.getSelectedIndex();
 	}
 
@@ -2636,8 +2692,7 @@ private static final Translator trans = Application.getTranslator();
 
 
 	public void stateChanged(ChangeEvent e) {
-		JTabbedPane tabSource = (JTabbedPane) e.getSource();
-		int tab = tabSource.getSelectedIndex();
+		int tab = getSelectedTab();
 		if (previousTab == SIMULATION_TAB) {
 			simulationPanel.updatePreviousSelection();
 		}
@@ -2647,7 +2702,12 @@ private static final Translator trans = Application.getTranslator();
 				designPanel.takeTheSpotlight();
 				break;
 			case FLIGHT_CONFIGURATION_TAB:
-				flightConfigurationPanel.takeTheSpotlight();
+				if (isConfigurationMatrixSelected()) {
+					matrix.refresh();
+					rocketpanel.refreshConfigurationFlights();
+				} else {
+					flightConfigurationPanel.takeTheSpotlight();
+				}
 				break;
 			case SIMULATION_TAB:
 				simulationPanel.takeTheSpotlight();
