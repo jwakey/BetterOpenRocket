@@ -64,6 +64,7 @@ import info.openrocket.swing.util.BaseTestCase;
 class ComponentInspectorPanelTest extends BaseTestCase {
 
 	private final List<ComponentInspectorPanel> inspectors = new ArrayList<>();
+	private final List<JFrame> frames = new ArrayList<>();
 
 	@BeforeAll
 	static void bindEmptyPartsLibrary() {
@@ -86,7 +87,10 @@ class ComponentInspectorPanelTest extends BaseTestCase {
 
 	@AfterEach
 	void disposeInspectors() throws Exception {
-		onEdt(() -> inspectors.forEach(ComponentInspectorPanel::dispose));
+		onEdt(() -> {
+			inspectors.forEach(ComponentInspectorPanel::dispose);
+			frames.forEach(JFrame::dispose);
+		});
 	}
 
 	@Test
@@ -180,8 +184,9 @@ class ComponentInspectorPanelTest extends BaseTestCase {
 		TreeSelectionModel selection = new DefaultTreeSelectionModel();
 		ComponentInspectorPanel inspector = createInspector(document, selection);
 		JButton outside = new JButton();
+		JFrame frame = new JFrame();
+		frames.add(frame);
 		onEdt(() -> {
-			JFrame frame = new JFrame();
 			JPanel content = new JPanel();
 			content.add(outside);
 			content.add(inspector);
