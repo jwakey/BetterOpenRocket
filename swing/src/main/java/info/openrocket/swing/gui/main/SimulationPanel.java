@@ -18,8 +18,6 @@ import java.awt.event.KeyEvent;
 import java.awt.event.ItemEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.awt.event.WindowAdapter;
-import java.awt.event.WindowEvent;
 import java.io.File;
 import java.io.IOException;
 import java.io.Serial;
@@ -122,7 +120,6 @@ public class SimulationPanel extends JPanel {
 	private final JButton deleteButton;
 	private final JButton plotButton;
 	private final JButton analysisButton = new JButton(trans.get("FlightAnalysis.Title"));
-	private FlightAnalysisDialog analysisDialog;
 	private final JButton simTableExportButton;
 	private final JPopupMenu pm;
 	private final ColumnVisibilityController columnVisibilityController;
@@ -517,20 +514,7 @@ public class SimulationPanel extends JPanel {
 		if (selected == null) {
 			return;
 		}
-		if (analysisDialog == null || !analysisDialog.isDisplayable()) {
-			analysisDialog = new FlightAnalysisDialog(SwingUtilities.getWindowAncestor(this), document);
-			analysisDialog.addWindowListener(new WindowAdapter() {
-				@Override
-				public void windowClosed(WindowEvent event) {
-					if (event.getWindow() == analysisDialog) {
-						analysisDialog = null;
-					}
-				}
-			});
-		}
-		analysisDialog.pin(selected);
-		analysisDialog.setVisible(true);
-		analysisDialog.toFront();
+		FlightAnalysisDialog.open(SwingUtilities.getWindowAncestor(this), document, selected);
 	}
 
 	private void plotSimulation() {

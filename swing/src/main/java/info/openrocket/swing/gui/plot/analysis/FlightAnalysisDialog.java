@@ -208,6 +208,20 @@ public class FlightAnalysisDialog extends JDialog {
 		document.addDocumentChangeListener(documentListener);
 	}
 
+	public static void open(Window owner, OpenRocketDocument document, Simulation... simulations) {
+		for (Window owned : owner.getOwnedWindows()) {
+			if (owned instanceof FlightAnalysisDialog view && view.isDisplayable() && view.document == document) {
+				view.pin(simulations);
+				view.setVisible(true);
+				view.toFront();
+				return;
+			}
+		}
+		var view = new FlightAnalysisDialog(owner, document);
+		view.pin(simulations);
+		view.setVisible(true);
+	}
+
 	public void pin(Simulation... simulations) {
 		FlightRun selected = null;
 		for (Simulation simulation : simulations) {

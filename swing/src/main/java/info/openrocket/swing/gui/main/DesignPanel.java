@@ -4,6 +4,7 @@ import net.miginfocom.swing.MigLayout;
 import info.openrocket.swing.gui.configdialog.ComponentConfigDialog;
 import info.openrocket.swing.gui.main.componenttree.ComponentTree;
 import info.openrocket.swing.gui.util.GUIUtil;
+import info.openrocket.swing.gui.util.SwingPreferences;
 import info.openrocket.swing.gui.widgets.IconButton;
 
 import info.openrocket.core.document.OpenRocketDocument;
@@ -211,18 +212,22 @@ public class DesignPanel extends JSplitPane {
         this.setLeftComponent(panel);
 
 
-        //  Upper-right segment, component addition buttons
+        //  Upper-right segment, component addition buttons, or the parts that fit the selection
 
         panel = new JPanel(new MigLayout("fill, insets 0", "[0::]"));
 
         scroll = new JScrollPane(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
                 ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        scroll.setViewportView(new ComponentAddButtons(document, tree.getSelectionModel(),
-                scroll.getViewport()));
+        if (((SwingPreferences) Application.getPreferences()).isCommandBarEnabled()) {
+            scroll.setViewportView(new AddPartsPanel(document, tree.getSelectionModel(), parent::openCommandBar));
+        } else {
+            scroll.setViewportView(new ComponentAddButtons(document, tree.getSelectionModel(),
+                    scroll.getViewport()));
 
-        TitledBorder border = BorderFactory.createTitledBorder(trans.get("BasicFrame.title.Addnewcomp"));
-        GUIUtil.changeFontStyle(border, Font.BOLD);
-        scroll.setBorder(border);
+            TitledBorder border = BorderFactory.createTitledBorder(trans.get("BasicFrame.title.Addnewcomp"));
+            GUIUtil.changeFontStyle(border, Font.BOLD);
+            scroll.setBorder(border);
+        }
 
         panel.add(scroll, "grow");
 

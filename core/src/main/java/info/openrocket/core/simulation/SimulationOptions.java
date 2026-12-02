@@ -681,6 +681,26 @@ public class SimulationOptions implements ChangeSource, Cloneable, SimulationOpt
 		}
 	}
 
+	/** Apply site conditions while preserving the flight's integration and analysis settings. */
+	public void copyLaunchSiteFrom(SimulationOptions site) {
+		SimulationOptions merged = clone();
+		merged.launchLatitude = site.launchLatitude;
+		merged.launchLongitude = site.launchLongitude;
+		merged.launchAltitude = site.launchAltitude;
+		merged.launchRodLength = site.launchRodLength;
+		merged.launchRodAngle = site.launchRodAngle;
+		merged.launchRodDirection = site.launchRodDirection;
+		merged.launchIntoWind = site.launchIntoWind;
+		merged.useISA = site.useISA;
+		merged.launchTemperature = site.launchTemperature;
+		merged.launchPressure = site.launchPressure;
+		merged.launchRelativeHumidity = site.launchRelativeHumidity;
+		merged.windModelType = site.windModelType;
+		merged.averageWindModel.loadFrom(site.averageWindModel);
+		merged.multiLevelPinkNoiseWindModel.loadFrom(site.multiLevelPinkNoiseWindModel);
+		copyConditionsFrom(merged);
+	}
+
 	public void copyConditionsFrom(SimulationOptions src) {
 		// Be a little smart about triggering the change event.
 		// only do it if one of the "important" (user specified) parameters has really

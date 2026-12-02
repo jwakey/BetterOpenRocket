@@ -33,6 +33,7 @@ class SingleSimulationHandler extends AbstractElementHandler {
 	private final OpenRocketDocument doc;
 
 	private String name;
+	private String launchSiteName;
 
 	private SimulationConditionsHandler conditionHandler;
 	private ConfigHandler configHandler;
@@ -55,7 +56,7 @@ class SingleSimulationHandler extends AbstractElementHandler {
 	public ElementHandler openElement(String element, HashMap<String, String> attributes,
 			WarningSet warnings) {
 
-		if (element.equals("name") || element.equals("simulator") ||
+		if (element.equals("name") || element.equals("launchsite") || element.equals("simulator") ||
 				element.equals("calculator") || element.equals("listener")) {
 			return PlainTextHandler.INSTANCE;
 		} else if (element.equals("conditions")) {
@@ -85,6 +86,8 @@ class SingleSimulationHandler extends AbstractElementHandler {
 
 		if (element.equals("name")) {
 			name = content;
+		} else if (element.equals("launchsite")) {
+			launchSiteName = content;
 		} else if (element.equals("simulator")) {
 			if (!content.trim().equals("RK4Simulator")) {
 				warnings.add("Unknown simulator '" + content.trim() + "' specified, ignoring.");
@@ -165,6 +168,7 @@ class SingleSimulationHandler extends AbstractElementHandler {
 		Simulation simulation = new Simulation(doc, doc.getRocket(), status, name,
 				options, extensions, data, plotAppearances);
 		simulation.setFlightConfigurationId(idToSet);
+		simulation.setLaunchSiteName(launchSiteName);
 		if (landingDispersionSettingsHandler != null) {
 			simulation.setLandingDispersionSettings(landingDispersionSettingsHandler.getSettings());
 		}

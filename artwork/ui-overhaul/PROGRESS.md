@@ -35,13 +35,15 @@ Shared state for any agent working on the overhaul. Read this, `AGENTS.md`, `CON
 
 PR [#11](https://github.com/jwakey/BetterOpenRocket/pull/11) merged as `e87bda163`. The final Windows core log recorded 1,763 passing tests. The prior handoff recorded 543 passing Swing tests with live OpenGL excluded and a successful app check on the simple model rocket.
 
-### Paused at Joe's request
+### Steps 4 and 5 merged
 
-Step 4 merged in [#12](https://github.com/jwakey/BetterOpenRocket/pull/12) as `bd975e767`. BOR-04 is clean. The inspector regression, fit-zoom drag and aft insertion fixes passed their targeted checks. The full Windows Swing run passed 573 tests including live OpenGL, with one font test skipped. In the app a drag changed fin height from 3 to 4.44 cm, one Undo restored it, and the aft insert point added and selected a body tube.
+Step 4 merged in [#12](https://github.com/jwakey/BetterOpenRocket/pull/12) as `bd975e767`. The inspector width, fit-zoom drag and aft insertion fixes passed their targeted checks. The full Windows Swing run passed 573 tests including live OpenGL, with one font test skipped. In the app a drag changed fin height from 3 to 4.44 cm, one Undo restored it, and the aft insert point added and selected a body tube.
 
-Resume with BOR-05 only unless Joe requests otherwise. Commit `c5fb821ae` contains the command bar. Additional local changes include the drawing drop, insertion code and tests. Ten initial insertion tests passed. Bring the branch up to the Step 4 merge and check the complete interaction before opening its PR.
+Step 5 merged in [#13](https://github.com/jwakey/BetterOpenRocket/pull/13) as `2bfd641e6`. Twenty-one targeted tests passed. The Windows app check dragged a launch lug onto the body tube and used Ctrl+K to find fins, inspect compatibility alternatives and select the existing fin set.
 
-BOR-06 has uncommitted configuration matrix and named-site persistence changes. An intermediate compile passed. The full core run was underway at pause; check `%TEMP%/bor06-core.log` before claiming a result. The matrix still needs review, tests and app verification. BOR-07 is clean at the Step 4 merge. BOR-08 retains uncommitted analysis UI and tests. A BasicFrame check exercised opening the analysis, freezing a run, event stepping, scrubbing and adding a plot. The crowded axis labels were under review. There is no Step 5, 6, 7 or 8 PR.
+### As of the Step 5 merge
+
+Work has resumed in parallel. BOR-06 contains the configuration matrix and named sites. BOR-07 is integrating its docked motor picker with the matrix. BOR-08 holds flight analysis PR #14. BOR-09 contains the field boundary and recovery dispersion results. BOR-10 builds playback on Step 8. Merge the outstanding steps in numerical order on the fork.
 
 ### Notes for whoever continues
 
@@ -66,11 +68,12 @@ BOR-06 has uncommitted configuration matrix and named-site persistence changes. 
 | 3b "What this part does to the flight" | `ui/03b-part-effect` | [#10](https://github.com/jwakey/BetterOpenRocket/pull/10) | Merged. |
 | 3c Sensitivity per +1 mm | `ui/03c-sensitivity` (pushed) | [#11](https://github.com/jwakey/BetterOpenRocket/pull/11) | Merged as `e87bda163`. |
 | 4 Direct manipulation | `ui/04a-drag-handles` | [#12](https://github.com/jwakey/BetterOpenRocket/pull/12) | Merged. |
-| 5 Command bar | `ui/05-command-bar` | | Paused with local changes. |
-| 6 Configuration matrix | `ui/06-configuration-matrix` | | Uncommitted draft. |
-| 7 Motor picker | `ui/07-motor-picker` | | Worktree prepared. |
-| 8 Flight analysis | `ui/08-flight-analysis` | | Uncommitted draft and app check. |
-| 9, 10 | not started | | |
+| 5 Command bar | `ui/05-command-bar` | [#13](https://github.com/jwakey/BetterOpenRocket/pull/13) | Merged. |
+| 6 Configuration matrix | `ui/06-configuration-matrix` | | In verification. |
+| 7 Motor picker | `ui/07-motor-picker` | | In verification. |
+| 8 Flight analysis | `ui/08-flight-analysis` | [#14](https://github.com/jwakey/BetterOpenRocket/pull/14) | Verified separately, pending integration. |
+| 9 Site and dispersion | `ui/09-site-dispersion` | | Verified separately, pending integration. |
+| 10 Flight playback | BOR-10 | | In development. |
 
 ### 1b implementation and verification
 
