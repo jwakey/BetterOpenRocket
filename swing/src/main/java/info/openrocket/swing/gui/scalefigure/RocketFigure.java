@@ -67,6 +67,7 @@ import info.openrocket.swing.gui.util.SwingPreferences;
 @SuppressWarnings("serial")
 public class RocketFigure extends AbstractScaleFigure {
 	private Runnable paintListener = null;
+	private FigureElement overlay = null;
 
 
     private final static Logger log = LoggerFactory.getLogger(FinPointFigure.class);
@@ -180,6 +181,11 @@ public class RocketFigure extends AbstractScaleFigure {
 		this.axialRotation = Transformation.rotate_x(rotation);
 		updateFigure();
         fireChangeEvent();
+	}
+
+	/** Returns the rotation the drawing applies to the rocket before projecting it, including the top view's turn. */
+	public Transformation getFigureTransformation() {
+		return getFigureRotation();
 	}
 
 	private Transformation getFigureRotation() {
@@ -376,9 +382,53 @@ public class RocketFigure extends AbstractScaleFigure {
 			}
 		}
 
+		// Draw the overlay last, in figure pixels
+		if (overlay != null) {
+			g2.setTransform(baseTransform);
+			overlay.paint(g2, 1.0, visibleRect);
+		}
+
 		if (paintListener != null) {
 			paintListener.run();
 		}
+	}
+
+	/** Set something to draw over everything else, in figure pixels, such as handles on the selected part. */
+	public void setOverlay(FigureElement overlay) {
+		this.overlay = overlay;
+		repaint();
+	}
+
+	/** Returns where a point of the drawing's model is drawn, in figure pixels, or null before the first paint. */
+	public Point2D modelToFigure(Point2D model) {
+		return projection == null ? null : projection.transform(model, null);
+	}
+
+	/** Returns a shape of the drawing's model as drawn, in figure pixels, or null before the first paint. */
+	public Shape modelToFigure(Shape model) {
+		return projection == null ? null : projection.createTransformedShape(model);
+	}
+
+	/** Returns a copy of the transformation from figure pixels to the drawing's model, or null if there is none. */
+	public AffineTransform getFigureToModelTransform() {
+		try {
+			return projection == null ? null : projection.createInverse();
+		} catch (NoninvertibleTransformException e) {
+			return null;
+		}
+	}
+
+	/** Returns the shapes drawn for a component in the current view, in the drawing's model coordinates. */
+	public List<Shape> getDrawnShapes(RocketComponent component) {
+		PriorityQueue<RocketComponentShapes> shapes = currentViewType == RocketPanel.VIEW_TYPE.BackView
+				? figureShapes_back : figureShapes_side;
+		List<Shape> result = new ArrayList<>();
+		for (RocketComponentShapes rcs : shapes) {
+			if (rcs.getComponent() == component) {
+				result.add(rcs.shape);
+			}
+		}
+		return result;
 	}
 
 	private void drawMotors(Graphics2D g2) {
