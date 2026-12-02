@@ -20,6 +20,8 @@ import info.openrocket.swing.gui.figure3d.RocketFigure3d;
 import info.openrocket.swing.gui.figure3d.animation.FlightPoseProvider;
 import info.openrocket.swing.gui.figure3d.animation.PoseProvider;
 import info.openrocket.swing.gui.figure3d.constants.RenderingConstants;
+import info.openrocket.swing.gui.figure3d.particles.flame.FlameEmitter;
+import info.openrocket.swing.gui.figure3d.particles.flame.FlameSettings;
 import info.openrocket.swing.gui.figure3d.scene.graph.Camera;
 import info.openrocket.swing.gui.figure3d.scene.orchestration.Scene3DOrchestrator;
 import info.openrocket.swing.gui.theme.UITheme;
@@ -55,6 +57,8 @@ final class FlightPlaybackScene implements RocketFigure3d.FlightView {
 	private final float range;
 	private final List<RecoveryFieldBoundary.Vertex> field;
 	private View previousView;
+	private FlameEmitter plume;
+	private double plumeTime = Double.NaN;
 	private volatile Frame frame;
 	volatile double time;
 	volatile View view = View.ORBIT;
@@ -117,6 +121,7 @@ final class FlightPlaybackScene implements RocketFigure3d.FlightView {
 		Camera camera = scene.getCameraController().getCamera();
 		Vector3f p = main.getPosition(t);
 		Vector3f direction = axis(t);
+		updateVisualPlume(scene, t, p, direction);
 		Vector3f center = new Vector3f(p).fma(-length / 2, direction);
 		camera.setZoomLimits(Math.min(0.01f, length / 50), Math.max(100, 8 * range));
 		switch (view) {
@@ -141,6 +146,30 @@ final class FlightPlaybackScene implements RocketFigure3d.FlightView {
 		camera.update();
 		frame = new Frame(t, new Matrix4f(camera.getProjectionMatrix()).mul(camera.getViewMatrix()),
 				new CameraShot(t, new Vector3f(camera.getPosition()), new Vector3f(camera.getEffectiveLookAt())));
+	}
+
+	private void updateVisualPlume(Scene3DOrchestrator orchestrator, double t, Vector3f nose, Vector3f axis) {
+		var scene = orchestrator.getScene();
+		double thrust = value(FlightDataType.TYPE_THRUST_FORCE, t);
+		if (technical || !(thrust > 0)) {
+			scene.clearParticleEmitters();
+			plumeTime = Double.NaN;
+			return;
+		}
+		Vector3f tail = new Vector3f(nose).fma(-length, axis);
+		Vector3f direction = new Vector3f(axis).negate();
+		if (plume == null) {
+			var settings = FlameSettings.normal(orchestrator.getRenderingConfiguration(), null, length / 8, 1);
+			plume = new FlameEmitter(tail, direction, settings);
+		}
+		if (!scene.getParticleEmitters().contains(plume)) scene.addParticleEmitter(plume);
+		if (t != plumeTime) {
+			plume.setEmitterPosition(tail);
+			plume.setDirection(direction);
+			// Bound the static sample so scrubbing a long flight costs the same as its first frame.
+			plume.captureStaticParticles((float) (0.08 + 0.14 * thrust / (thrust + 1)));
+			plumeTime = t;
+		}
 	}
 
 	private void applyKeys(Camera camera, double t) {
@@ -185,7 +214,14 @@ final class FlightPlaybackScene implements RocketFigure3d.FlightView {
 	@Override
 	public void paintOverlay(Graphics2D graphics, int w, int h) {
 		Frame shown = frame;
-		if (shown == null || !technical) return;
+		if (shown == null) return;
+		if (!technical) {
+			if (value(FlightDataType.TYPE_THRUST_FORCE, shown.time()) > 0) {
+				graphics.setColor(UITheme.getColor(UITheme.Keys.TEXT));
+				graphics.drawString(label("Plume"), 8, h - 10);
+			}
+			return;
+		}
 		Graphics2D g = (Graphics2D) graphics.create();
 		try {
 			g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
