@@ -17,6 +17,7 @@ class MotorPickerPanelTest extends BaseTestCase {
 	void comparisonShowsBothCatalogueCurvesAndOnlyStoredCompletedFlights() {
 		var rocket = TestRockets.makeEstesAlphaIII();
 		var doc = OpenRocketDocumentFactory.createDocumentFromRocket(rocket);
+		rocket.setSelectedConfiguration(TestRockets.TEST_FCID_1);
 		var pending = new Simulation(doc, rocket);
 		doc.addSimulation(pending);
 		var saved = new FlightData(125, 0, 0, 0, 0, 0, 0, 14, 0, 0);
