@@ -268,6 +268,7 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 	private Caret extraCP = null;
 	private Caret extraCG = null;
 	private RocketInfo extraText = null;
+	private final FlightResultsStrip flightResults;
 
 	/* Caliper tool */
 	private CaliperManager caliperManager = null;
@@ -286,7 +287,7 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 	private ModID flightDataFunctionalID = ModID.INVALID;
 	private FlightConfigurationId flightDataMotorID = null;
 
-	private SimulationWorker backgroundSimulationWorker = null;
+	private BackgroundSimulationWorker backgroundSimulationWorker = null;
 
 	private List<EventListener> listeners = new ArrayList<>();
 
@@ -327,6 +328,8 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 	public RocketPanel(OpenRocketDocument document, BasicFrame basicFrame) {
 		this.document = document;
 		this.basicFrame = basicFrame;
+		flightResults = basicFrame != null && ((SwingPreferences) Application.getPreferences()).isFlightResultsStripEnabled()
+				? new FlightResultsStrip() : null;
 		Rocket rkt = document.getRocket();
 
 
@@ -984,6 +987,15 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		// Add the rocket figure
 		add(figureHolder, "grow, wmin 300lp, hmin 100lp, wrap");
 
+		if (flightResults != null) {
+			add(new SingleRowScrollPane(flightResults, this::revalidate), "span, growx, wmin 0, wrap");
+			document.addDocumentChangeListener(event -> {
+				if (event instanceof SimulationChangeEvent) {
+					SwingUtilities.invokeLater(this::refreshFlightResults);
+				}
+			});
+		}
+
 		// Bottom row
 		JPanel bottomRow = new JPanel(new MigLayout("fillx, gapy 0, ins 0"));
 
@@ -1563,6 +1575,8 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 			extraText.setSimulation(null);
 			extraText.setCalculatingData(false);
 			stopBackgroundSimulation();
+			flightDataFunctionalID = ModID.INVALID;
+			refreshFlightResults();
 			return;
 		}
 
@@ -1583,6 +1597,7 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 			extraText.setSimulation(null);
 			extraText.setFlightData(FlightData.NaN_DATA);
 			extraText.setCalculatingData(false);
+			refreshFlightResults();
 			return;
 		}
 
@@ -1594,6 +1609,7 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 			// Always update the simulation of the current configuration
 			updateSims(false);
 		}
+		refreshFlightResults();
 
 		// Update flight data and add flight data update trigger upon simulation changes
 		for (Simulation sim : document.getSimulations()) {
@@ -1661,6 +1677,40 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 			return true;
 		}
 		return false;
+	}
+
+	private void refreshFlightResults() {
+		if (flightResults == null) {
+			return;
+		}
+		if (!SwingUtilities.isEventDispatchThread()) {
+			SwingUtilities.invokeLater(this::refreshFlightResults);
+			return;
+		}
+		FlightConfiguration config = document.getSelectedConfiguration();
+		String name = config.getName();
+		if (!((SwingPreferences) Application.getPreferences()).computeFlightInBackground()) {
+			flightResults.showResult(name, trans.get("FlightStrip.Disabled"), null);
+			return;
+		}
+		if (!config.hasMotors()) {
+			flightResults.showResult(name, trans.get("FlightStrip.NoMotors"), null);
+			return;
+		}
+		for (Simulation sim : document.getSimulations()) {
+			if (!config.getId().equals(sim.getFlightConfigurationId())) {
+				continue;
+			}
+			if (backgroundSimulationWorker != null && backgroundSimulationWorker.sims.contains(sim)) {
+				flightResults.showResult(name, trans.get("RocketInfo.Calculating"), null);
+			} else {
+				Simulation.Status state = sim.getStatus();
+				flightResults.showResult(name, state.toString(),
+						Simulation.isStatusUpToDate(state) ? sim.getSimulatedData() : null);
+			}
+			return;
+		}
+		flightResults.showResult(name, trans.get("FlightStrip.NoSimulation"), null);
 	}
 
 	/**
@@ -1781,6 +1831,14 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 			backgroundSimulationWorker = null;
 			extraText.setFlightData(FlightData.NaN_DATA);
 			extraText.setCalculatingData(false);
+			if (flightResults != null) {
+				FlightConfiguration config = document.getSelectedConfiguration();
+				if (config.getId().equals(simulation.getFlightConfigurationId())) {
+					flightResults.showResult(config.getName(), trans.get("FlightStrip.Failed"), null);
+				} else {
+					refreshFlightResults();
+				}
+			}
 			if (!is3d)
 				figure.repaint();
 			else
