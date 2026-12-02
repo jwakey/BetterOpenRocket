@@ -277,15 +277,15 @@ public class UpdateInfoTest extends BaseTestCase {
 
 	@Test
 	public void testBetterOpenRocketReleaseNumbers() throws UpdateInfoRetriever.UpdateInfoFetcher.UpdateCheckerException {
-		// The release workflow numbers builds 26.11.1, 26.11.2, ... and a later build must count as newer
+		// The release workflow numbers builds 00.01.00, 00.01.01, ... and a later build must count as newer
 		assertEquals(UpdateInfoRetriever.ReleaseStatus.OLDER,
-				UpdateInfoRetriever.UpdateInfoFetcher.compareLatest("26.11.9", "26.11.10"));
+				UpdateInfoRetriever.UpdateInfoFetcher.compareLatest("00.01.09", "00.01.10"));
 		assertEquals(UpdateInfoRetriever.ReleaseStatus.LATEST,
-				UpdateInfoRetriever.UpdateInfoFetcher.compareLatest("26.11.3", "26.11.3"));
+				UpdateInfoRetriever.UpdateInfoFetcher.compareLatest("00.01.03", "00.01.03"));
 		// A local development build is older than any published build of the same base version
 		assertEquals(UpdateInfoRetriever.ReleaseStatus.OLDER,
-				UpdateInfoRetriever.UpdateInfoFetcher.compareLatest("26.11-SNAPSHOT-abc1234", "26.11.1"));
-		assertTrue(UpdateInfoRetriever.UpdateInfoFetcher.isOfficialRelease("26.11.1"));
+				UpdateInfoRetriever.UpdateInfoFetcher.compareLatest("00.01-SNAPSHOT-abc1234", "00.01.00"));
+		assertTrue(UpdateInfoRetriever.UpdateInfoFetcher.isOfficialRelease("00.01.00"));
 	}
 
 	@Test

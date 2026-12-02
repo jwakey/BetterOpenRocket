@@ -1,7 +1,7 @@
 name: Release BetterOpenRocket
 
 # Every change merged into ui-overhaul is tested, built and published as a numbered GitHub release
-# (release-26.11.N). The app's update check reads these releases and tells users when a newer one is out.
+# (release-00.01.00, release-00.01.01, ...). The app's update check reads these releases and tells users when a newer one is out.
 
 on:
   push:
@@ -47,12 +47,35 @@ jobs:
 
       - name: Set the release version
         run: |
-          # 26.11-SNAPSHOT becomes 26.11.<run number>
+          # 00.01-SNAPSHOT becomes 00.01.00 for the first release, then 00.01.01, 00.01.02, ...
           base=$(sed -n 's/^build.version=\([0-9.]*[0-9]\).*/\1/p' core/src/main/resources/build.properties)
-          version="${base}.${GITHUB_RUN_NUMBER}"
+          last=$(git ls-remote --tags origin "refs/tags/release-${base}.*" \
+            | sed -n "s|.*refs/tags/release-${base}\.\([0-9]*\)$|\1|p" | sort -n | tail -1)
+          if [ -z "${last}" ]; then patch=0; else patch=$((10#${last} + 1)); fi
+          version=$(printf '%s.%02d' "${base}" "${patch}")
           sed -i "s/^build.version=.*/build.version=${version}/" core/src/main/resources/build.properties
           echo "VERSION=${version}" >> "$GITHUB_ENV"
           echo "Release version: ${version}"
+
+      - name: Add this version to the release notes
+        run: |
+          # The welcome window after an update, and WelcomeInfoTest, read this version's section of ReleaseNotes.md
+          python - <<'PY'
+          import datetime, os
+          version = os.environ["VERSION"]
+          repo = os.environ["GITHUB_REPOSITORY"]
+          title = f"BetterOpenRocket {version} ({datetime.date.today().isoformat()})"
+          section = "\n".join([
+              f'<div id="{version}">', "", title, "-" * len(title), "",
+              "Welcome to the new version of BetterOpenRocket, the redesigned OpenRocket interface.", "",
+              f"See what changed on the release page: https://github.com/{repo}/releases/tag/release-{version}", "",
+              "</div>", "", ""])
+          path = "ReleaseNotes.md"
+          text = open(path, encoding="utf-8").read()
+          marker = text.index('<div id="')
+          open(path, "w", encoding="utf-8").write(text[:marker] + section + text[marker:])
+          PY
+          grep -n "<div id=\"${VERSION}\">" ReleaseNotes.md
 
       # Run the two suites one after the other: run together they can hang on the live OpenGL tests
       - name: Core tests
