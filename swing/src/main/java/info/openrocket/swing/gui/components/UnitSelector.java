@@ -47,6 +47,9 @@ public class UnitSelector extends StyledLabel implements StateChangeListener, Mo
 
 	private static Border normalBorder;
 	private static Border withinBorder;
+	/** Borders of a quiet selector, or null to use the theme's */
+	private Border quietBorder;
+	private Border quietWithinBorder;
 
 
 	private final List<ItemListener> itemListeners = new ArrayList<>();
@@ -331,12 +334,25 @@ public class UnitSelector extends StyledLabel implements StateChangeListener, Mo
 	@Override
 	public void mouseEntered(MouseEvent e) {
 		if (unitGroup.getUnitCount() > 1)
-			setBorder(withinBorder);
+			setBorder(quietWithinBorder != null ? quietWithinBorder : withinBorder);
 	}
 
 	@Override
 	public void mouseExited(MouseEvent e) {
-		setBorder(normalBorder);
+		setBorder(quietBorder != null ? quietBorder : normalBorder);
+	}
+
+	/**
+	 * Draws the unit as plain text after its field, outlined only while the pointer is over it, as in the
+	 * workspace look.
+	 *
+	 * @param outline	the colour of the outline shown on hover
+	 */
+	public void setQuiet(java.awt.Color outline) {
+		quietBorder = javax.swing.BorderFactory.createEmptyBorder(2, 3, 2, 3);
+		quietWithinBorder = javax.swing.BorderFactory.createCompoundBorder(
+				javax.swing.BorderFactory.createLineBorder(outline), javax.swing.BorderFactory.createEmptyBorder(1, 2, 1, 2));
+		setBorder(quietBorder);
 	}
 
 	@Override

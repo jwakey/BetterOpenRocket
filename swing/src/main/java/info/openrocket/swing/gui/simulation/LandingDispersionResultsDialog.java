@@ -174,7 +174,7 @@ public final class LandingDispersionResultsDialog extends JDialog {
 		this(owner, simulationName, result, new RecoveryFieldBoundary());
 	}
 
-	LandingDispersionResultsDialog(Window owner, String simulationName, MonteCarloResult result,
+	public LandingDispersionResultsDialog(Window owner, String simulationName, MonteCarloResult result,
 			RecoveryFieldBoundary field) {
 		super(owner, String.format(trans.get("LandingDispersionResultsDlg.title"), simulationName),
 				ModalityType.APPLICATION_MODAL);

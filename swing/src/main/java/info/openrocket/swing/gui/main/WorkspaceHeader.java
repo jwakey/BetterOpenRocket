@@ -464,7 +464,17 @@ public class WorkspaceHeader extends JPanel {
 						getHeight(), first || last ? 2 * r : 0, first || last ? 2 * r : 0));
 				g2.dispose();
 			}
-			super.paintComponent(g);
+			// Drawn here rather than by the look, which shortens the bold name with an ellipsis
+			Graphics2D text = (Graphics2D) g.create();
+			text.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+			text.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+			text.setFont(getFont());
+			text.setColor(getForeground());
+			java.awt.FontMetrics fm = text.getFontMetrics();
+			float x = (float) (getWidth() - fm.getStringBounds(getText(), text).getWidth()) / 2;
+			float y = (getHeight() + fm.getAscent() - fm.getDescent()) / 2f;
+			text.drawString(getText(), x, y);
+			text.dispose();
 		}
 	}
 

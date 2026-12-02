@@ -22,7 +22,7 @@ import info.openrocket.core.simulation.montecarlo.UncertaintySpec;
  * Each row represents one run/flight-branch pair and includes both the sampled input
  * deviations and the analysis configuration needed to interpret them.
  */
-final class LandingDispersionCsvExporter {
+public final class LandingDispersionCsvExporter {
 	private LandingDispersionCsvExporter() {
 	}
 
@@ -33,7 +33,7 @@ final class LandingDispersionCsvExporter {
 	 * @param result completed landing-dispersion analysis
 	 * @throws IOException if the destination cannot be written
 	 */
-	static void write(Writer writer, MonteCarloResult result) throws IOException {
+	public static void write(Writer writer, MonteCarloResult result) throws IOException {
 		writeHeader(writer);
 		String settings = encodeSettings(result.getSettings());
 		List<MonteCarloFlightBranch> branches = result.getFlightBranches();
