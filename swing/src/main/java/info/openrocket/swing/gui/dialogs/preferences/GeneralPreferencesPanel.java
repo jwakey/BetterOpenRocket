@@ -198,6 +198,10 @@ public class GeneralPreferencesPanel extends PreferencesPanel {
 		commandBar.setToolTipText(trans.get("pref.dlg.checkbox.CommandBar.ttip"));
 		commandBar.addItemListener(e -> preferences.setCommandBarEnabled(commandBar.isSelected()));
 		this.add(commandBar, "spanx, wrap");
+		JCheckBox shapeHandles = new JCheckBox(trans.get("pref.dlg.checkbox.ShapeHandles"),
+				preferences.isShapeHandlesEnabled());
+		shapeHandles.addItemListener(e -> preferences.setShapeHandlesEnabled(shapeHandles.isSelected()));
+		this.add(shapeHandles, "spanx, wrap");
 
 		// Preference buttons
 		JPanel buttonPanel = new JPanel(new MigLayout("fillx, ins 0"));

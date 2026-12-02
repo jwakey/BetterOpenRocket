@@ -794,6 +794,15 @@ public class SwingPreferences extends ApplicationPreferences {
 		putBoolean("CommandBar", enabled);
 	}
 
+	/** Whether the selected part shows drag handles in the side and top views of new design windows. */
+	public boolean isShapeHandlesEnabled() {
+		return getBoolean("ShapeHandles", true);
+	}
+
+	public void setShapeHandlesEnabled(boolean enabled) {
+		putBoolean("ShapeHandles", enabled);
+	}
+
 	//// Flight limits shown in the flight results strip. Zero turns a limit off.
 
 	/** Lowest acceptable speed when leaving the launch guide, in m/s. */
