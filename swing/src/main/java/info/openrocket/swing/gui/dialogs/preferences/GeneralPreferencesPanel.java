@@ -187,7 +187,12 @@ public class GeneralPreferencesPanel extends PreferencesPanel {
 		JCheckBox flightStrip = new JCheckBox(trans.get("pref.dlg.checkbox.FlightResultsStrip"),
 				preferences.isFlightResultsStripEnabled());
 		flightStrip.addItemListener(e -> preferences.setFlightResultsStripEnabled(flightStrip.isSelected()));
+		JCheckBox contributionStrip = new JCheckBox(trans.get("pref.dlg.checkbox.ContributionStrip"),
+				preferences.isContributionStripEnabled());
+		contributionStrip.addItemListener(
+				e -> preferences.setContributionStripEnabled(contributionStrip.isSelected()));
 		this.add(flightStrip, "spanx, wrap");
+		this.add(contributionStrip, "spanx, wrap");
 
 		// Preference buttons
 		JPanel buttonPanel = new JPanel(new MigLayout("fillx, ins 0"));

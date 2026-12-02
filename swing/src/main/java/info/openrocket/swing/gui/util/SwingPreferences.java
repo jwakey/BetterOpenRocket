@@ -773,6 +773,15 @@ public class SwingPreferences extends ApplicationPreferences {
 		putBoolean("FlightResultsStrip", enabled);
 	}
 
+	/** Whether the strip of per-part mass, CNα and drag shows under the side view of new design windows. */
+	public boolean isContributionStripEnabled() {
+		return getBoolean("ContributionStrip", true);
+	}
+
+	public void setContributionStripEnabled(boolean enabled) {
+		putBoolean("ContributionStrip", enabled);
+	}
+
 	//// Flight limits shown in the flight results strip. Zero turns a limit off.
 
 	/** Lowest acceptable speed when leaving the launch guide, in m/s. */

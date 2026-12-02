@@ -66,6 +66,8 @@ import info.openrocket.swing.gui.util.SwingPreferences;
  */
 @SuppressWarnings("serial")
 public class RocketFigure extends AbstractScaleFigure {
+	private Runnable paintListener = null;
+
 
     private final static Logger log = LoggerFactory.getLogger(FinPointFigure.class);
 	protected final SwingPreferences preferences = (SwingPreferences) Application.getPreferences();
@@ -374,6 +376,9 @@ public class RocketFigure extends AbstractScaleFigure {
 			}
 		}
 
+		if (paintListener != null) {
+			paintListener.run();
+		}
 	}
 
 	private void drawMotors(Graphics2D g2) {
@@ -454,6 +459,24 @@ public class RocketFigure extends AbstractScaleFigure {
 		return l.toArray(new RocketComponent[0]);
 	}
 	
+	/**
+	 * Returns the x coordinate in this figure where an axial station is drawn in the side or top view, as of the
+	 * last paint, or NaN in the back view or before the first paint.
+	 *
+	 * @param station distance from the tip of the rocket, in meters
+	 */
+	/** Set something to run after each paint, such as repainting a strip aligned with this figure. */
+	public void setPaintListener(Runnable listener) {
+		this.paintListener = listener;
+	}
+
+	public double stationToFigureX(double station) {
+		if (projection == null || currentViewType == RocketPanel.VIEW_TYPE.BackView) {
+			return Double.NaN;
+		}
+		return projection.transform(new Point2D.Double(station, 0), null).getX();
+	}
+
 	/**
 	 * Convert screen coordinates to model coordinates.
 	 * 
