@@ -790,6 +790,18 @@ public class SwingPreferences extends ApplicationPreferences {
 		putBoolean("ContributionStrip", enabled);
 	}
 
+	/**
+	 * Whether new design windows offer the command bar (Ctrl+K) and a short list of the parts that fit the selection,
+	 * instead of the full grid of component add buttons.
+	 */
+	public boolean isCommandBarEnabled() {
+		return getBoolean("CommandBar", true);
+	}
+
+	public void setCommandBarEnabled(boolean enabled) {
+		putBoolean("CommandBar", enabled);
+	}
+
 	/** Whether the selected part shows drag handles in the side and top views of new design windows. */
 	public boolean isShapeHandlesEnabled() {
 		return getBoolean("ShapeHandles", true);
