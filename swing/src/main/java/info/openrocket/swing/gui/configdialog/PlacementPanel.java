@@ -80,6 +80,7 @@ public class PlacementPanel extends JPanel implements Invalidatable, Invalidatin
             @Override
             public void actionPerformed(ActionEvent e) {
                 axialOffsetModel.stateChanged(new EventObject(e));
+                updateSentence();
             }
         });
 

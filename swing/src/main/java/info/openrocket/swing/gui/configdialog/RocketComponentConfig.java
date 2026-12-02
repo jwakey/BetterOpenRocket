@@ -365,7 +365,7 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 	 * section of their own, after the first section. Whether each section is expanded is remembered.
 	 */
 	public void showTabsAsSections() {
-		if (sectionsPanel != null) {
+		if (sectionsPanel != null || tabScrollPane.getParent() != this) {
 			return;
 		}
 		sectionsPanel = new JPanel(new MigLayout("fillx, wrap 1, ins 0, gapy 4", "[grow, fill]"));
@@ -400,11 +400,11 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 	}
 
 	private void addSection(String title, Component content, String tip) {
-		final String key = "ComponentInspector.SectionExpanded." + title;
+		final String key = "ComponentInspector.SectionExpanded." + Integer.toHexString(title.hashCode());
 		final CollapsiblePanel section = new CollapsiblePanel(title, (JComponent) content,
 				preferences.getBoolean(key, true));
 		section.getHeaderButton().setToolTipText(tip);
-		section.getHeaderButton().addActionListener(e -> preferences.putBoolean(key, section.isExpanded()));
+		section.getHeaderButton().addActionListener(e -> preferences.putBoolean(key, section.getHeaderButton().isSelected()));
 		sectionsPanel.add(section);
 	}
 

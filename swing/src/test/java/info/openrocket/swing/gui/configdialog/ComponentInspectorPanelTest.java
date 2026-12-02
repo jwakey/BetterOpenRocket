@@ -18,6 +18,7 @@ import java.util.Iterator;
 import java.util.List;
 
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.JSpinner;
@@ -294,14 +295,15 @@ class ComponentInspectorPanelTest extends BaseTestCase {
 			assertEquals(2, descendants(placement, JSpinner.class).size(),
 					"Fin rotation should stay beside the offset");
 
-			fins.setAxialMethod(AxialMethod.TOP);
+			JComboBox<?> reference = descendants(placement, JComboBox.class).get(0);
+			reference.setSelectedItem(AxialMethod.TOP);
 			fins.setAxialOffset(0);
 			assertEquals("PlacementPanel.sentence.LinesUp", placement.getSentenceKey());
 			fins.setAxialOffset(0.01);
 			assertEquals("PlacementPanel.sentence.Aft", placement.getSentenceKey());
 			fins.setAxialOffset(-0.01);
 			assertEquals("PlacementPanel.sentence.Forward", placement.getSentenceKey());
-			fins.setAxialMethod(AxialMethod.ABSOLUTE);
+			reference.setSelectedItem(AxialMethod.ABSOLUTE);
 			assertEquals("PlacementPanel.sentence.Absolute", placement.getSentenceKey());
 
 			assertNotNull(placement.getSentence());
