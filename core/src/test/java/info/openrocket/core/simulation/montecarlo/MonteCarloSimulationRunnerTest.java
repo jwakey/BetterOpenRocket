@@ -33,6 +33,20 @@ import info.openrocket.core.util.BaseTestCase;
 import info.openrocket.core.util.TestRockets;
 
 public class MonteCarloSimulationRunnerTest extends BaseTestCase {
+	@Test
+	void groundTrackRetainsMeasuredEndpointsWithinTheDisplaySampleBudget() {
+		FlightDataBranch branch = new FlightDataBranch("Flight", FlightDataType.TYPE_POSITION_X, FlightDataType.TYPE_POSITION_Y);
+		for (int i = 0; i <= 500; i++) {
+			branch.addPoint();
+			branch.setValue(FlightDataType.TYPE_POSITION_X, i);
+			branch.setValue(FlightDataType.TYPE_POSITION_Y, -i);
+		}
+		var track = MonteCarloSimulationRunner.groundTrack(branch);
+		assertEquals(128, track.size());
+		assertEquals(new MonteCarloBranchResult.GroundPoint(0, 0), track.get(0));
+		assertEquals(new MonteCarloBranchResult.GroundPoint(500, -500), track.get(track.size() - 1));
+	}
+
 	private static Simulation source(double windStandardDeviation) {
 		Rocket rocket = TestRockets.makeEstesAlphaIII();
 		Simulation source = new Simulation(rocket);

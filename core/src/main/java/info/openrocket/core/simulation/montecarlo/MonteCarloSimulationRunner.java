@@ -315,9 +315,27 @@ public final class MonteCarloSimulationRunner {
 			String branchFailure = abort == null ? null
 					: abort.getData() == null ? "Simulation aborted" : abort.getData().toString();
 			results.add(new MonteCarloBranchResult(bodyId(branch, branchIndex), branchIndex,
-					branch.getName(), metrics, branchFailure));
+					branch.getName(), metrics, branchFailure, groundTrack(branch)));
 		}
 		return results;
+	}
+
+	/** Keep a bounded set of recorded positions for displaying the ensemble on a range map. */
+	static List<MonteCarloBranchResult.GroundPoint> groundTrack(FlightDataBranch branch) {
+		List<Double> east = branch.getView(FlightDataType.TYPE_POSITION_X);
+		List<Double> north = branch.getView(FlightDataType.TYPE_POSITION_Y);
+		if (east == null || north == null || east.isEmpty()) {
+			return List.of();
+		}
+		int samples = Math.min(east.size(), 128);
+		List<MonteCarloBranchResult.GroundPoint> points = new ArrayList<>(samples);
+		for (int i = 0; i < samples; i++) {
+			int index = (int) ((long) i * (east.size() - 1) / Math.max(1, samples - 1));
+			if (Double.isFinite(east.get(index)) && Double.isFinite(north.get(index))) {
+				points.add(new MonteCarloBranchResult.GroundPoint(east.get(index), north.get(index)));
+			}
+		}
+		return points;
 	}
 
 	private static void putFinite(java.util.Map<MonteCarloMetric, Double> metrics,
