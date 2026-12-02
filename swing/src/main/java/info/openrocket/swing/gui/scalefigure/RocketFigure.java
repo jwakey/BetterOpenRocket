@@ -67,6 +67,8 @@ import info.openrocket.swing.gui.util.SwingPreferences;
 @SuppressWarnings("serial")
 public class RocketFigure extends AbstractScaleFigure {
 	private Runnable paintListener = null;
+	private boolean holdingDragView;
+	private final List<FigureElement> overlays = new ArrayList<>();
 
 
     private final static Logger log = LoggerFactory.getLogger(FinPointFigure.class);
@@ -142,6 +144,20 @@ public class RocketFigure extends AbstractScaleFigure {
 		motorBorderColor = UITheme.getColor(UITheme.Keys.MOTOR_BORDER);
 	}
 
+	/** Keep sizing and drawing against the press-time bounds until a shape drag ends. */
+	void holdDragView(boolean hold) {
+		holdingDragView = hold;
+		if (!hold) {
+			updateFigure();
+			fireChangeEvent();
+		}
+	}
+
+	@Override
+	public boolean scaleTo(double newScale, java.awt.Dimension viewBounds) {
+		return !holdingDragView && super.scaleTo(newScale, viewBounds);
+	}
+
 	public Point getAutoZoomPoint(){
 		return new Point( Math.max(0, originLocation_px.x - borderThickness_px.width),
 						  Math.max(0, - borderThickness_px.height));
@@ -180,6 +196,11 @@ public class RocketFigure extends AbstractScaleFigure {
 		this.axialRotation = Transformation.rotate_x(rotation);
 		updateFigure();
         fireChangeEvent();
+	}
+
+	/** Returns the rotation the drawing applies to the rocket before projecting it, including the top view's turn. */
+	public Transformation getFigureTransformation() {
+		return getFigureRotation();
 	}
 
 	private Transformation getFigureRotation() {
@@ -376,9 +397,53 @@ public class RocketFigure extends AbstractScaleFigure {
 			}
 		}
 
+		// Draw the overlays last, in figure pixels
+		g2.setTransform(baseTransform);
+		for (FigureElement overlay : overlays) {
+			overlay.paint(g2, 1.0, visibleRect);
+		}
+
 		if (paintListener != null) {
 			paintListener.run();
 		}
+	}
+
+	/** Add something to draw over everything else, in figure pixels, such as handles on the selected part. */
+	public void addOverlay(FigureElement overlay) {
+		overlays.add(overlay);
+		repaint();
+	}
+
+	/** Returns where a point of the drawing's model is drawn, in figure pixels, or null before the first paint. */
+	public Point2D modelToFigure(Point2D model) {
+		return projection == null ? null : projection.transform(model, null);
+	}
+
+	/** Returns a shape of the drawing's model as drawn, in figure pixels, or null before the first paint. */
+	public Shape modelToFigure(Shape model) {
+		return projection == null ? null : projection.createTransformedShape(model);
+	}
+
+	/** Returns a copy of the transformation from figure pixels to the drawing's model, or null if there is none. */
+	public AffineTransform getFigureToModelTransform() {
+		try {
+			return projection == null ? null : projection.createInverse();
+		} catch (NoninvertibleTransformException e) {
+			return null;
+		}
+	}
+
+	/** Returns the shapes drawn for a component in the current view, in the drawing's model coordinates. */
+	public List<Shape> getDrawnShapes(RocketComponent component) {
+		PriorityQueue<RocketComponentShapes> shapes = currentViewType == RocketPanel.VIEW_TYPE.BackView
+				? figureShapes_back : figureShapes_side;
+		List<Shape> result = new ArrayList<>();
+		for (RocketComponentShapes rcs : shapes) {
+			if (rcs.getComponent() == component) {
+				result.add(rcs.shape);
+			}
+		}
+		return result;
 	}
 
 	private void drawMotors(Graphics2D g2) {
@@ -651,6 +716,9 @@ public class RocketFigure extends AbstractScaleFigure {
 	 */
 	@Override
 	protected void updateSubjectDimensions() {
+		if (holdingDragView) {
+			return;
+		}
 		// calculate bounds, and store in class variables
 		
 		final BoundingBox bounds = rocket.getSelectedConfiguration().getBoundingBox();
@@ -679,6 +747,9 @@ public class RocketFigure extends AbstractScaleFigure {
 	 */
 	@Override
 	protected void updateCanvasOrigin() {
+		if (holdingDragView) {
+			return;
+		}
 		final int subjectWidth = (int)(subjectBounds_m.getWidth()*scale);
 		final int subjectHeight = (int)(subjectBounds_m.getHeight()*scale);
 		final int mid_x = (Math.max(getWidth(), subjectWidth) / 2);

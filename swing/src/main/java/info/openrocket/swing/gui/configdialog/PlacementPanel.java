@@ -124,7 +124,9 @@ public class PlacementPanel extends JPanel implements Invalidatable, Invalidatin
         sentence.setOpaque(false);
         sentence.setBorder(null);
         sentence.setFont(UIManager.getFont("Label.font"));
-        this.add(sentence, "spanx, growx, wmin 10, wrap");
+        // A wrapping text area prefers its unwrapped width, which would widen the whole inspector, so it asks
+        // for none and takes the width the other rows give it
+        this.add(sentence, "spanx, growx, w 10:10:max, wrap");
 
         //// Offset
         this.add(new JLabel(trans.get("PlacementPanel.lbl.Offset")));

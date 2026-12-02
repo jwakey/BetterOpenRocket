@@ -193,6 +193,10 @@ public class GeneralPreferencesPanel extends PreferencesPanel {
 				e -> preferences.setContributionStripEnabled(contributionStrip.isSelected()));
 		this.add(flightStrip, "spanx, wrap");
 		this.add(contributionStrip, "spanx, wrap");
+		JCheckBox shapeHandles = new JCheckBox(trans.get("pref.dlg.checkbox.ShapeHandles"),
+				preferences.isShapeHandlesEnabled());
+		shapeHandles.addItemListener(e -> preferences.setShapeHandlesEnabled(shapeHandles.isSelected()));
+		this.add(shapeHandles, "spanx, wrap");
 
 		// Preference buttons
 		JPanel buttonPanel = new JPanel(new MigLayout("fillx, ins 0"));

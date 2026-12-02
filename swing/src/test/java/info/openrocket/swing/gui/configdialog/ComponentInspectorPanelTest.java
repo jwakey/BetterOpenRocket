@@ -21,6 +21,7 @@ import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
@@ -52,6 +53,7 @@ import info.openrocket.core.rocketcomponent.RailButton;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.rocketcomponent.RocketComponent;
 import info.openrocket.core.rocketcomponent.Streamer;
+import info.openrocket.core.rocketcomponent.TrapezoidFinSet;
 import info.openrocket.core.rocketcomponent.TubeFinSet;
 import info.openrocket.core.rocketcomponent.position.AxialMethod;
 import info.openrocket.core.l10n.DebugTranslator;
@@ -132,6 +134,35 @@ class ComponentInspectorPanelTest extends BaseTestCase {
 				});
 			}
 		}
+	}
+
+	@Test
+	void wrappingTextKeepsTheInspectorWidthAfterALiveEdit() throws Exception {
+		Rocket rocket = TestRockets.makeEstesAlphaIII();
+		TrapezoidFinSet fins = first(rocket, TrapezoidFinSet.class);
+		OpenRocketDocument document = documentFor(rocket);
+		TreeSelectionModel selection = new DefaultTreeSelectionModel();
+		ComponentInspectorPanel inspector = createInspector(document, selection);
+		onEdt(() -> {
+			JFrame frame = new JFrame();
+			frames.add(frame);
+			frame.add(inspector);
+			frame.setSize(720, 768);
+			frame.setVisible(true);
+			selection.setSelectionPath(ComponentTreeModel.makeTreePath(fins));
+		});
+		flushEdt();
+		JScrollPane scroll = (JScrollPane) inspector.getComponent(0);
+		int[] initial = new int[1];
+		onEdt(() -> {
+			initial[0] = scroll.getViewport().getView().getPreferredSize().width;
+			fins.setComment("A long comment that should wrap within the inspector. ".repeat(50));
+			fins.setHeight(fins.getHeight() + 0.01);
+		});
+		flushEdt();
+		onEdt(() -> assertTrue(scroll.getViewport().getView().getPreferredSize().width
+				<= Math.max(initial[0], scroll.getViewport().getWidth()),
+				"Wrapping text expanded the inspector after a live edit"));
 	}
 
 	@Test
