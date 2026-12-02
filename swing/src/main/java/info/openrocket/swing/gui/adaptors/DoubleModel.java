@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.EventListener;
 import java.util.EventObject;
 import java.util.List;
+import java.util.function.Supplier;
 
 import javax.swing.AbstractAction;
 import javax.swing.AbstractSpinnerModel;
@@ -22,6 +23,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import info.openrocket.core.logging.Markers;
+import info.openrocket.core.rocketcomponent.RocketComponent;
+import info.openrocket.core.startup.Application;
 import info.openrocket.core.unit.Unit;
 import info.openrocket.core.unit.UnitGroup;
 import info.openrocket.core.util.BugException;
@@ -90,7 +93,8 @@ public class DoubleModel implements StateChangeListener, ChangeSource, Invalidat
 		
 		@Override
 		public Object getValue() {
-			return currentUnit.toString(DoubleModel.this.getValue());
+			return isMixed() ? Application.getTranslator().get("ComponentInspector.Mixed") :
+					currentUnit.toString(DoubleModel.this.getValue());
 		}
 		
 		@Override
@@ -119,7 +123,9 @@ public class DoubleModel implements StateChangeListener, ChangeSource, Invalidat
 			
 			// Update the doublemodel with the new number or return to the last number if not possible
 			if (((Double) num).isNaN()) {
-				DoubleModel.this.setValue(lastValue);
+				if (!isMixed()) {
+					DoubleModel.this.setValue(lastValue);
+				}
 				log.info(Markers.USER_MARKER, "SpinnerModel could not set value for " + DoubleModel.this.toString() + ". Could not convert " + value.toString());
 			}
 			else {
@@ -635,6 +641,8 @@ public class DoubleModel implements StateChangeListener, ChangeSource, Invalidat
 	 */
 	
 	private final Object source;
+	private final List<Supplier<Object>> peers;
+	private boolean lastMixed;
 	private final String valueName;
 	private final double multiplier;
 	
@@ -709,6 +717,7 @@ public class DoubleModel implements StateChangeListener, ChangeSource, Invalidat
 		this.maxValue = max;
 		
 		source = null;
+		peers = List.of();
 		valueName = "Constant value";
 		multiplier = 1;
 		
@@ -767,6 +776,7 @@ public class DoubleModel implements StateChangeListener, ChangeSource, Invalidat
 
 		try {
 			getMethod = source.getClass().getMethod("get" + valueName);
+			peers = SelectionValues.peers(source, getMethod);
 		} catch (NoSuchMethodException e) {
 			throw new IllegalArgumentException("get method for value '" + valueName +
 					"' not present in class " + source.getClass().getCanonicalName());
@@ -888,11 +898,28 @@ public class DoubleModel implements StateChangeListener, ChangeSource, Invalidat
 		}
 	}
 	
+	private boolean isMixed() {
+		if (peers.isEmpty()) {
+			return false;
+		}
+		String displayed = currentUnit.toString(getValue());
+		return peers.stream().anyMatch(peer ->
+				!displayed.equals(currentUnit.toString((Double) peer.get() * multiplier)));
+	}
+
 	/**
 	 * Sets the value of the variable.
 	 * @param v New value for parameter in SI units.
 	 */
 	public void setValue(double v) {
+		if (isMixed()) {
+			SelectionValues.applyMixedEdit((RocketComponent) source, () -> setModelValue(v), this::isMixed);
+		} else {
+			setModelValue(v);
+		}
+	}
+
+	private void setModelValue(double v) {
 		modelInvalidator.checkState(true);
 
 		double minVal = (minModel != null) ? minModel.getValue() : minValue;
@@ -1047,6 +1074,7 @@ public class DoubleModel implements StateChangeListener, ChangeSource, Invalidat
 		if (getListeners().isEmpty()) {
 			if (source != null) {
 				lastValue = getValue();
+				lastMixed = isMixed();
 				lastAutomatic = isAutomatic();
 			}
 		}
@@ -1139,9 +1167,11 @@ public class DoubleModel implements StateChangeListener, ChangeSource, Invalidat
 		
 		double v = getValue();
 		boolean b = isAutomatic();
-		if (lastValue == v && lastAutomatic == b)
+		boolean mixed = isMixed();
+		if (lastValue == v && lastAutomatic == b && lastMixed == mixed)
 			return;
 		lastValue = v;
+		lastMixed = mixed;
 		lastAutomatic = b;
 		fireStateChanged();
 	}
