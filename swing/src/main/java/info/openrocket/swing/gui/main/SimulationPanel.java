@@ -18,6 +18,8 @@ import java.awt.event.KeyEvent;
 import java.awt.event.ItemEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.io.File;
 import java.io.IOException;
 import java.io.Serial;
@@ -97,6 +99,7 @@ import info.openrocket.swing.gui.simulation.SimulationRunDialog;
 import info.openrocket.swing.gui.util.Icons;
 import info.openrocket.swing.gui.widgets.IconButton;
 import info.openrocket.swing.file.SimulationTableCSVExport;
+import info.openrocket.swing.gui.plot.analysis.FlightAnalysisDialog;
 import info.openrocket.swing.utils.TableRowTraversalPolicy;
 
 @SuppressWarnings("serial")
@@ -118,6 +121,8 @@ public class SimulationPanel extends JPanel {
 	private final JButton landingDispersionButton;
 	private final JButton deleteButton;
 	private final JButton plotButton;
+	private final JButton analysisButton = new JButton(trans.get("FlightAnalysis.Title"));
+	private FlightAnalysisDialog analysisDialog;
 	private final JButton simTableExportButton;
 	private final JPopupMenu pm;
 	private final ColumnVisibilityController columnVisibilityController;
@@ -244,7 +249,9 @@ public class SimulationPanel extends JPanel {
 		//// Plot / export button
 		plotButton = new IconButton();
 		RocketActions.tieActionToButton(plotButton, plotSimulationAction, trans.get("simpanel.but.plotexport"));
-		this.add(plotButton, "wrap para");
+		this.add(plotButton);
+		analysisButton.addActionListener(e -> openFlightAnalysis());
+		this.add(analysisButton, "wrap para");
 
 		//// Run then Dump simulations
 		simTableExportButton = new IconButton();
@@ -503,6 +510,27 @@ public class SimulationPanel extends JPanel {
 		updatePreviousSelection();
 
 		openDialog(false, true, sim);
+	}
+
+	private void openFlightAnalysis() {
+		Simulation[] selected = getSelectedSimulations();
+		if (selected == null) {
+			return;
+		}
+		if (analysisDialog == null || !analysisDialog.isDisplayable()) {
+			analysisDialog = new FlightAnalysisDialog(SwingUtilities.getWindowAncestor(this), document);
+			analysisDialog.addWindowListener(new WindowAdapter() {
+				@Override
+				public void windowClosed(WindowEvent event) {
+					if (event.getWindow() == analysisDialog) {
+						analysisDialog = null;
+					}
+				}
+			});
+		}
+		analysisDialog.pin(selected);
+		analysisDialog.setVisible(true);
+		analysisDialog.toFront();
 	}
 
 	private void plotSimulation() {
@@ -862,6 +890,7 @@ public class SimulationPanel extends JPanel {
 		runSimulationAction.updateEnabledState();
 		landingDispersionAction.updateEnabledState();
 		plotSimulationAction.updateEnabledState();
+		analysisButton.setEnabled(simulationTable.getSelectedRowCount() > 0);
 		simTableExportAction.updateEnabledState();
 		selectedSimsExportAction.updateEnabledState();
 	}
