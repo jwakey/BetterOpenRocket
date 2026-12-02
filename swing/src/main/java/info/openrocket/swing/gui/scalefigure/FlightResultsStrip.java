@@ -17,6 +17,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.SwingUtilities;
 import javax.swing.table.AbstractTableModel;
 
 import info.openrocket.core.document.OpenRocketDocument;
@@ -33,6 +34,7 @@ import info.openrocket.core.startup.Application;
 import info.openrocket.core.unit.UnitGroup;
 import info.openrocket.core.util.ModID;
 import info.openrocket.swing.gui.theme.UITheme;
+import info.openrocket.swing.gui.theme.WorkspaceStyle;
 import info.openrocket.swing.gui.util.Icons;
 import net.miginfocom.swing.MigLayout;
 
@@ -153,8 +155,35 @@ class FlightResultsStrip extends JPanel {
 	private Simulation lastSimulation;
 	private int simulationNumber;
 
+	/** Whether the strip uses the tiles of the main window's workspace shell */
+	private final boolean workspaceLook;
+	private final EnumMap<Metric, Double> deltaValues = new EnumMap<>(Metric.class);
+	private double stabilityChange = Double.NaN;
+	private FlightData lastData;
+	private String runDetail = "";
+	private Runnable openAnalysis;
+	// The workspace look's parts, or null in the classic look
+	private JLabel runInfo;
+	private JButton openAnalysisLink;
+	private Tile[] tiles;
+	private Sparkline sparkline;
+	private WorkspaceStyle.Chip recovery;
+
 	FlightResultsStrip() {
+		this(false);
+	}
+
+	/**
+	 * @param workspaceLook whether to show the flight as the tiles of the main window's workspace shell, rather than
+	 *                      as the classic table of labels
+	 */
+	FlightResultsStrip(boolean workspaceLook) {
 		super(new MigLayout("insets 2 6 2 6, gapx unrel, gapy 0"));
+		this.workspaceLook = workspaceLook;
+		if (workspaceLook) {
+			buildWorkspaceLook();
+			return;
+		}
 		add(configuration, "cell 0 0");
 		add(status, "cell 0 1");
 		add(history, "cell 0 2");
@@ -189,6 +218,467 @@ class FlightResultsStrip extends JPanel {
 		add(delay, "cell " + column + " 1");
 		add(delayAdvice, "cell " + column + " 2");
 		updateDelay();
+	}
+
+	/** A value tile: a caps title, a big value and a line of detail */
+	private static final class Tile extends JPanel {
+		final JLabel value = WorkspaceStyle.number("", 19, WorkspaceStyle.Keys.INK);
+		final JLabel detail = WorkspaceStyle.number("", 11, WorkspaceStyle.Keys.MUTED);
+
+		Tile(String title, boolean last) {
+			super(new MigLayout("ins 0, gap 0, wrap 1, fillx", "[grow, fill]"));
+			setOpaque(false);
+			setBorder(WorkspaceStyle.pad(8, 12, 8, 12));
+			value.setFont(WorkspaceStyle.mono(19, WorkspaceStyle.Weight.BOLD));
+			detail.setFont(WorkspaceStyle.mono(11, WorkspaceStyle.Weight.MEDIUM));
+			add(WorkspaceStyle.caps(title), "wmin 0, gapbottom " + WorkspaceStyle.px(2));
+			add(value, "wmin 0, gapbottom " + WorkspaceStyle.px(2));
+			add(detail, "wmin 0");
+		}
+
+		void show(String text, String detailText, String detailColor) {
+			value.setText(text);
+			detail.setText(detailText == null || detailText.isEmpty() ? " " : detailText);
+			detail.setToolTipText(detailText == null || detailText.isEmpty() ? null : detailText);
+			detail.setForeground(WorkspaceStyle.color(detailColor));
+		}
+	}
+
+	/**
+	 * Lays the tiles out in one row, sharing the width, with the sparkline last at twice a tile's share. When the
+	 * row is too narrow for all of them, the sparkline moves to a row of its own below, as the mockup's tiles wrap.
+	 */
+	private static final class TileRow extends JPanel {
+		private static final int TILE = 118;
+		private static final int SPARKLINE = 240;
+
+		TileRow() {
+			setOpaque(false);
+			setLayout(new java.awt.LayoutManager() {
+				@Override
+				public void addLayoutComponent(String name, java.awt.Component comp) {
+				}
+
+				@Override
+				public void removeLayoutComponent(java.awt.Component comp) {
+				}
+
+				@Override
+				public java.awt.Dimension preferredLayoutSize(java.awt.Container parent) {
+					int tiles = parent.getComponentCount() - 1;
+					int width = WorkspaceStyle.px(TILE) * tiles + WorkspaceStyle.px(SPARKLINE);
+					int height = rowHeight();
+					if (wraps()) {
+						height += last().getPreferredSize().height;
+					}
+					return new java.awt.Dimension(width, height);
+				}
+
+				@Override
+				public java.awt.Dimension minimumLayoutSize(java.awt.Container parent) {
+					return new java.awt.Dimension(0, preferredLayoutSize(parent).height);
+				}
+
+				@Override
+				public void layoutContainer(java.awt.Container parent) {
+					int count = parent.getComponentCount();
+					if (count == 0) {
+						return;
+					}
+					int tiles = count - 1;
+					int width = parent.getWidth();
+					int height = rowHeight();
+					if (wraps()) {
+						for (int i = 0; i < tiles; i++) {
+							int x0 = width * i / tiles;
+							int x1 = width * (i + 1) / tiles;
+							parent.getComponent(i).setBounds(x0, 0, x1 - x0, height);
+						}
+						last().setBounds(0, height, width, last().getPreferredSize().height);
+						return;
+					}
+					double extra = Math.max(0, width - WorkspaceStyle.px(TILE) * tiles - WorkspaceStyle.px(SPARKLINE));
+					double tile = WorkspaceStyle.px(TILE) + extra / (tiles + 2);
+					int x = 0;
+					for (int i = 0; i < tiles; i++) {
+						int next = (int) Math.round(tile * (i + 1));
+						parent.getComponent(i).setBounds(x, 0, next - x, height);
+						x = next;
+					}
+					last().setBounds(x, 0, width - x, height);
+				}
+			});
+		}
+
+		private java.awt.Component last() {
+			return getComponent(getComponentCount() - 1);
+		}
+
+		private boolean wraps() {
+			int tiles = getComponentCount() - 1;
+			return getWidth() > 0 && getWidth() < WorkspaceStyle.px(TILE) * tiles + WorkspaceStyle.px(SPARKLINE);
+		}
+
+		private int rowHeight() {
+			int height = 0;
+			for (int i = 0; i < getComponentCount() - 1; i++) {
+				height = Math.max(height, getComponent(i).getPreferredSize().height);
+			}
+			return height;
+		}
+
+		@Override
+		public void setBounds(int x, int y, int width, int height) {
+			boolean wrapped = wraps();
+			super.setBounds(x, y, width, height);
+			if (wrapped != wraps()) {
+				// The height depends on the width
+				SwingUtilities.invokeLater(this::revalidate);
+			}
+		}
+
+		@Override
+		protected void paintComponent(java.awt.Graphics g) {
+			super.paintComponent(g);
+			g.setColor(WorkspaceStyle.color(WorkspaceStyle.Keys.LINE));
+			int count = getComponentCount();
+			for (int i = 0; i < count - 1; i++) {
+				java.awt.Rectangle b = getComponent(i).getBounds();
+				if (i < count - 2 || !wraps()) {
+					g.drawLine(b.x + b.width - 1, b.y, b.x + b.width - 1, b.y + b.height);
+				}
+			}
+			if (wraps() && count > 0) {
+				int y = last().getY();
+				g.drawLine(0, y, getWidth(), y);
+			}
+		}
+	}
+
+	private enum TileKind { APOGEE, STABILITY, RAIL_EXIT, SPEED, DELAY, LANDING }
+
+	private void buildWorkspaceLook() {
+		setLayout(new MigLayout("ins 0, gap 0, wrap 1, fillx, hidemode 3", "[grow, fill]"));
+		setBackground(WorkspaceStyle.color(WorkspaceStyle.Keys.PANEL));
+		setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, WorkspaceStyle.color(WorkspaceStyle.Keys.INPUT_LINE)));
+		for (Metric metric : Metric.values()) {
+			values.put(metric, new JLabel());
+			deltas.put(metric, new JLabel());
+			limitLabels.put(metric, new JLabel());
+		}
+		history.addActionListener(event -> showHistory());
+		history.setEnabled(false);
+
+		JPanel header = new JPanel(new MigLayout("ins 0, gap " + WorkspaceStyle.px(10) + " 0, fillx",
+				"[][]push[][][]"));
+		header.setBackground(WorkspaceStyle.color(WorkspaceStyle.Keys.SECTION));
+		header.setBorder(WorkspaceStyle.lines(0, 0, 1, 0, new java.awt.Insets(6, 12, 6, 12)));
+		header.add(WorkspaceStyle.caps(trans.get("FlightStrip.title")));
+		runInfo = WorkspaceStyle.number("", 11, WorkspaceStyle.Keys.MUTED);
+		header.add(runInfo, "wmin 0, shrinkprio 200");
+		header.add(WorkspaceStyle.text(trans.get("FlightStrip.deltas"), 11.5f, WorkspaceStyle.Keys.INK2));
+		JButton historyLink = WorkspaceStyle.link(history.getText());
+		historyLink.setFont(WorkspaceStyle.ui(12));
+		historyLink.setModel(history.getModel());
+		header.add(historyLink);
+		openAnalysisLink = WorkspaceStyle.link(trans.get("FlightStrip.openAnalysis"));
+		openAnalysisLink.addActionListener(e -> {
+			if (openAnalysis != null) {
+				openAnalysis.run();
+			}
+		});
+		header.add(openAnalysisLink);
+		add(header);
+
+		TileRow row = new TileRow();
+		String[] titles = { trans.get("RocketInfo.Apogee"), trans.get("ComponentAnalysisGeneralTab.TabStability"),
+				trans.get("FlightStrip.RailExit"), trans.get("FlightStrip.MaxSpeed"),
+				trans.get("FlightStrip.EjectionDelay"), trans.get("FlightStrip.LandingSpeed") };
+		tiles = new Tile[titles.length];
+		for (int i = 0; i < titles.length; i++) {
+			tiles[i] = new Tile(titles[i].replace(":", ""), false);
+			row.add(tiles[i]);
+		}
+		sparkline = new Sparkline();
+		row.add(sparkline);
+		add(row);
+
+		warnings.setLayout(new MigLayout("ins 0, gap " + WorkspaceStyle.px(6) + ", hidemode 3"));
+		warnings.setOpaque(false);
+		warnings.setBorder(WorkspaceStyle.lines(1, 0, 0, 0, new java.awt.Insets(6, 12, 8, 12)));
+		recovery = WorkspaceStyle.chip("", WorkspaceStyle.Tone.GOOD);
+		add(warnings);
+		warnings.setVisible(false);
+		refreshTiles();
+	}
+
+	/** Set what happens when the user asks to open the flight analysis. */
+	void setOpenAnalysisAction(Runnable action) {
+		openAnalysis = action;
+	}
+
+	/** Set the description of the last run shown in the header, such as the stepper and how long it took. */
+	void setRunDetail(String detail) {
+		runDetail = detail == null ? "" : detail;
+		refreshTiles();
+	}
+
+	private void refreshTiles() {
+		if (tiles == null) {
+			return;
+		}
+		String na = trans.get("RocketInfo.apogeeValue");
+		String state = status.getText();
+		StringBuilder info = new StringBuilder(configuration.getText() == null ? "" : configuration.getText());
+		String detail = lastData != null && !runDetail.isEmpty() ? runDetail : state;
+		if (detail != null && !detail.isEmpty()) {
+			info.append(" / ").append(detail);
+		}
+		runInfo.setText(info.toString());
+		runInfo.setToolTipText(info.toString());
+
+		List<Limit> broken = brokenLimits();
+		// Apogee
+		tiles[TileKind.APOGEE.ordinal()].show(values.get(Metric.APOGEE).getText(),
+				join(signed(Metric.APOGEE.units, deltaValues.getOrDefault(Metric.APOGEE, Double.NaN)),
+						limitLabels.get(Metric.APOGEE).getText()),
+				broken.contains(Limit.CEILING) ? WorkspaceStyle.Keys.BAD : WorkspaceStyle.Keys.MUTED);
+		// Stability: the margin of the drawing, its change and the range in flight
+		String range = "";
+		double min = shown.getOrDefault(Metric.MIN_STABILITY, Double.NaN);
+		double max = shown.getOrDefault(Metric.MAX_STABILITY, Double.NaN);
+		if (Double.isFinite(min) && Double.isFinite(max)) {
+			var unit = UnitGroup.UNITS_STABILITY_CALIBERS.getDefaultUnit();
+			range = String.format(trans.get("FlightStrip.range"), unit.toString(min), unit.toString(max));
+		}
+		boolean stabilityBroken = broken.contains(Limit.MIN_STABILITY) || broken.contains(Limit.MAX_STABILITY);
+		tiles[TileKind.STABILITY.ordinal()].show(stability.getText(),
+				join(signed(UnitGroup.UNITS_STABILITY_CALIBERS, stabilityChange), range),
+				stabilityBroken ? WorkspaceStyle.Keys.BAD : WorkspaceStyle.Keys.MUTED);
+		// Rail exit, its limit and the rail length
+		String rail = "";
+		if (lastSimulation != null) {
+			rail = String.format(trans.get("FlightStrip.rail"),
+					UnitGroup.UNITS_LENGTH.toStringUnit(lastSimulation.getOptions().getLaunchRodLength()));
+		}
+		tiles[TileKind.RAIL_EXIT.ordinal()].show(values.get(Metric.RAIL_EXIT).getText(),
+				join(limitLabels.get(Metric.RAIL_EXIT).getText(), rail),
+				broken.contains(Limit.RAIL_EXIT) ? WorkspaceStyle.Keys.BAD : WorkspaceStyle.Keys.MUTED);
+		// Max speed, with the Mach number and acceleration
+		double mach = shown.getOrDefault(Metric.MACH, Double.NaN);
+		double acceleration = shown.getOrDefault(Metric.ACCELERATION, Double.NaN);
+		String speedDetail = Double.isFinite(mach) && Double.isFinite(acceleration)
+				? String.format(trans.get("FlightStrip.machAcceleration"),
+				UnitGroup.UNITS_COEFFICIENT.getDefaultUnit().toString(mach),
+				UnitGroup.UNITS_ACCELERATION.toStringUnit(acceleration)) : "";
+		tiles[TileKind.SPEED.ordinal()].show(values.get(Metric.SPEED).getText(), speedDetail,
+				WorkspaceStyle.Keys.MUTED);
+		// Ejection delay and how it compares with the optimum
+		String advice = delayAdvice.getText();
+		boolean atOptimum = trans.get("FlightStrip.DelayAtOptimum").equals(advice);
+		tiles[TileKind.DELAY.ordinal()].show(delay.getText(), advice,
+				advice.isEmpty() || atOptimum ? WorkspaceStyle.Keys.GOOD : WorkspaceStyle.Keys.WARN);
+		// Landing speed and drift
+		double drift = shown.getOrDefault(Metric.DRIFT, Double.NaN);
+		String driftText = Double.isFinite(drift) ? String.format(trans.get("FlightStrip.drift"),
+				UnitGroup.UNITS_DISTANCE.toStringUnit(drift)) : "";
+		tiles[TileKind.LANDING.ordinal()].show(values.get(Metric.LANDING).getText(),
+				join(limitLabels.get(Metric.LANDING).getText(), driftText),
+				broken.contains(Limit.LANDING) ? WorkspaceStyle.Keys.BAD : WorkspaceStyle.Keys.MUTED);
+		if (na.equals(values.get(Metric.APOGEE).getText())) {
+			openAnalysisLink.setEnabled(lastSimulation != null);
+		} else {
+			openAnalysisLink.setEnabled(true);
+		}
+
+		sparkline.setData(lastData);
+		String recoveryText = recoveryText(lastData);
+		recovery.setText(recoveryText);
+		if (recoveryText.isEmpty()) {
+			warnings.remove(recovery);
+		} else if (recovery.getParent() != warnings) {
+			warnings.add(recovery);
+		}
+		warnings.setVisible(warnings.getComponentCount() > 0);
+		revalidate();
+		repaint();
+	}
+
+	private static String join(String first, String second) {
+		if (first == null || first.isEmpty()) {
+			return second == null ? "" : second;
+		}
+		if (second == null || second.isEmpty()) {
+			return first;
+		}
+		return first + " / " + second;
+	}
+
+	/** Returns a change with its sign, such as "+24 m", or an empty text if unknown. */
+	private static String signed(UnitGroup units, double value) {
+		if (!Double.isFinite(value)) {
+			return "";
+		}
+		return (value > 0 ? "+" : "") + units.toStringUnit(value);
+	}
+
+	/** Returns where the recovery devices open, such as "Recovery: Drogue at 896 m, Main at 213 m". */
+	static String recoveryText(FlightData data) {
+		if (data == null || data.getBranchCount() == 0) {
+			return "";
+		}
+		FlightDataBranch branch = data.getBranch(0);
+		List<Double> times = branch.get(FlightDataType.TYPE_TIME);
+		List<Double> altitudes = branch.get(FlightDataType.TYPE_ALTITUDE);
+		if (times == null || altitudes == null) {
+			return "";
+		}
+		StringBuilder items = new StringBuilder();
+		for (FlightEvent event : branch.getEvents()) {
+			if (event.getType() != FlightEvent.Type.RECOVERY_DEVICE_DEPLOYMENT || event.getSource() == null) {
+				continue;
+			}
+			int i = 0;
+			while (i < times.size() - 1 && times.get(i) < event.getTime()) {
+				i++;
+			}
+			if (i >= altitudes.size()) {
+				continue;
+			}
+			if (items.length() > 0) {
+				items.append(", ");
+			}
+			items.append(String.format(trans.get("FlightStrip.recoveryItem"), event.getSource().getName(),
+					UnitGroup.UNITS_DISTANCE.toStringUnit(altitudes.get(i))));
+		}
+		return items.length() == 0 ? "" : String.format(trans.get("FlightStrip.recovery"), items);
+	}
+
+	/** Altitude and speed over the ascent, with burnout and apogee marked */
+	private static final class Sparkline extends JPanel {
+		private final JLabel title = WorkspaceStyle.caps("");
+		private double[] times = new double[0];
+		private double[] altitudes = new double[0];
+		private double[] speeds = new double[0];
+		private double burnout = Double.NaN;
+		private double apogee = Double.NaN;
+
+		Sparkline() {
+			super(new MigLayout("ins 0, gap 0, wrap 1, fill", "[grow, fill]", "[][grow, fill]"));
+			setOpaque(false);
+			setBorder(WorkspaceStyle.pad(8, 12, 8, 12));
+			add(title);
+			JPanel plot = new JPanel() {
+				@Override
+				protected void paintComponent(java.awt.Graphics g) {
+					super.paintComponent(g);
+					paintPlot((java.awt.Graphics2D) g, getWidth(), getHeight());
+				}
+			};
+			plot.setOpaque(false);
+			plot.setPreferredSize(new java.awt.Dimension(WorkspaceStyle.px(200), WorkspaceStyle.px(40)));
+			add(plot);
+			setData(null);
+		}
+
+		void setData(FlightData data) {
+			times = new double[0];
+			burnout = Double.NaN;
+			apogee = Double.NaN;
+			if (data != null && data.getBranchCount() > 0) {
+				FlightDataBranch branch = data.getBranch(0);
+				List<Double> t = branch.get(FlightDataType.TYPE_TIME);
+				List<Double> h = branch.get(FlightDataType.TYPE_ALTITUDE);
+				List<Double> v = branch.get(FlightDataType.TYPE_VELOCITY_TOTAL);
+				FlightEvent apogeeEvent = branch.getFirstEvent(FlightEvent.Type.APOGEE);
+				FlightEvent burnoutEvent = branch.getFirstEvent(FlightEvent.Type.BURNOUT);
+				apogee = apogeeEvent == null ? Double.NaN : apogeeEvent.getTime();
+				burnout = burnoutEvent == null ? Double.NaN : burnoutEvent.getTime();
+				if (t != null && h != null && v != null) {
+					int n = Math.min(t.size(), Math.min(h.size(), v.size()));
+					double end = Double.isFinite(apogee) ? apogee : Double.POSITIVE_INFINITY;
+					int count = 0;
+					while (count < n && t.get(count) <= end) {
+						count++;
+					}
+					times = new double[count];
+					altitudes = new double[count];
+					speeds = new double[count];
+					for (int i = 0; i < count; i++) {
+						times[i] = t.get(i);
+						altitudes[i] = h.get(i);
+						speeds[i] = v.get(i);
+					}
+				}
+			}
+			String to = times.length > 0 ? UnitGroup.UNITS_SHORT_TIME.toStringUnit(times[times.length - 1])
+					: trans.get("RocketInfo.apogeeValue");
+			title.setText(String.format(trans.get("FlightStrip.sparkline"), to).toUpperCase(java.util.Locale.ROOT));
+			repaint();
+		}
+
+		private void paintPlot(java.awt.Graphics2D g, int width, int height) {
+			if (times.length < 2 || width <= 0) {
+				return;
+			}
+			java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+			g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+			double t0 = times[0];
+			double span = Math.max(times[times.length - 1] - t0, 1e-9);
+			int pad = WorkspaceStyle.px(3);
+			java.awt.Font labelFont = WorkspaceStyle.mono(8);
+			g2.setFont(labelFont);
+			var time = UnitGroup.UNITS_SHORT_TIME.getDefaultUnit();
+			if (Double.isFinite(burnout) && burnout > t0 && burnout < t0 + span) {
+				int x = (int) Math.round((burnout - t0) / span * (width - 1));
+				g2.setColor(WorkspaceStyle.color(WorkspaceStyle.Keys.INPUT_LINE));
+				g2.drawLine(x, 0, x, height);
+				g2.setColor(WorkspaceStyle.color(WorkspaceStyle.Keys.MUTED));
+				g2.drawString(String.format(trans.get("FlightStrip.burnout"), time.toString(burnout)), x + pad,
+						g2.getFontMetrics().getAscent());
+			}
+			if (Double.isFinite(apogee)) {
+				g2.setColor(WorkspaceStyle.color(WorkspaceStyle.Keys.INPUT_LINE));
+				g2.drawLine(width - 1, 0, width - 1, height);
+				g2.setColor(WorkspaceStyle.color(WorkspaceStyle.Keys.MUTED));
+				String text = String.format(trans.get("FlightStrip.apogee"), time.toString(apogee));
+				g2.drawString(text, width - 1 - pad - g2.getFontMetrics().stringWidth(text), height - pad);
+			}
+			g2.setColor(WorkspaceStyle.color(WorkspaceStyle.Keys.INK));
+			g2.setStroke(new java.awt.BasicStroke(1.6f));
+			g2.draw(path(altitudes, t0, span, width, height, pad));
+			g2.setColor(UITheme.getColor(UITheme.Keys.CP));
+			g2.setStroke(new java.awt.BasicStroke(1.4f, java.awt.BasicStroke.CAP_BUTT, java.awt.BasicStroke.JOIN_ROUND,
+					10, new float[] { 4, 2 }, 0));
+			g2.draw(path(speeds, t0, span, width, height, pad));
+			g2.dispose();
+		}
+
+		private java.awt.geom.Path2D path(double[] values, double t0, double span, int width, int height, int pad) {
+			double max = 0;
+			for (double value : values) {
+				if (Double.isFinite(value)) {
+					max = Math.max(max, value);
+				}
+			}
+			max = Math.max(max, 1e-9);
+			java.awt.geom.Path2D path = new java.awt.geom.Path2D.Double();
+			boolean started = false;
+			for (int i = 0; i < times.length; i++) {
+				if (!Double.isFinite(values[i])) {
+					continue;
+				}
+				double x = (times[i] - t0) / span * (width - 1);
+				double y = height - pad - Math.max(0, values[i]) / max * (height - 2 * pad);
+				if (started) {
+					path.lineTo(x, y);
+				} else {
+					path.moveTo(x, y);
+					started = true;
+				}
+			}
+			return path;
+		}
 	}
 
 	/**
@@ -276,21 +766,31 @@ class FlightResultsStrip extends JPanel {
 
 		warnings.removeAll();
 		for (Limit limit : brokenLimits()) {
-			JButton chip = new JButton(String.format(trans.get(limit.warningText),
+			String text = String.format(trans.get(limit.warningText),
 					limit.metric.units.toStringUnit(shown.get(limit.metric)),
-					limit.metric.units.toStringUnit(limits.get(limit))));
-			chip.setIcon(Icons.WARNING_NORMAL);
+					limit.metric.units.toStringUnit(limits.get(limit)));
+			JButton chip;
+			if (workspaceLook) {
+				chip = WorkspaceStyle.chipButton(text, WorkspaceStyle.Tone.WARN);
+			} else {
+				chip = new JButton(text);
+				chip.setIcon(Icons.WARNING_NORMAL);
+				chip.setBorder(BorderFactory.createCompoundBorder(
+						BorderFactory.createLineBorder(UITheme.getColor(UITheme.Keys.WARNING), 1, true),
+						BorderFactory.createEmptyBorder(1, 6, 1, 8)));
+				chip.setContentAreaFilled(false);
+			}
 			chip.setToolTipText(trans.get("FlightStrip.Warn.ttip"));
-			chip.setBorder(BorderFactory.createCompoundBorder(
-					BorderFactory.createLineBorder(UITheme.getColor(UITheme.Keys.WARNING), 1, true),
-					BorderFactory.createEmptyBorder(1, 6, 1, 8)));
-			chip.setContentAreaFilled(false);
 			chip.addActionListener(event -> limitAction.accept(limit));
 			warnings.add(chip);
 		}
-		warnings.setVisible(warnings.getComponentCount() > 0);
-		revalidate();
-		repaint();
+		if (workspaceLook) {
+			refreshTiles();
+		} else {
+			warnings.setVisible(warnings.getComponentCount() > 0);
+			revalidate();
+			repaint();
+		}
 	}
 
 	/**
@@ -303,6 +803,11 @@ class FlightResultsStrip extends JPanel {
 	}
 
 	private void updateDelay() {
+		updateDelayLabels();
+		refreshTiles();
+	}
+
+	private void updateDelayLabels() {
 		if (Double.isNaN(ejectionDelay)) {
 			delay.setText(trans.get("RocketInfo.apogeeValue"));
 			delayAdvice.setText("");
@@ -356,6 +861,7 @@ class FlightResultsStrip extends JPanel {
 		current.stability = margin;
 		current.display = display;
 		stability.setText(format(UnitGroup.UNITS_STABILITY_CALIBERS, margin));
+		refreshTiles();
 		updateDeltas();
 		return changed;
 	}
@@ -386,6 +892,7 @@ class FlightResultsStrip extends JPanel {
 	void showResult(String name, String state, Simulation simulation, FlightData data) {
 		configuration.setText(name);
 		status.setText(state);
+		lastData = data;
 		if (simulation != null && simulation != lastSimulation) {
 			lastSimulation = simulation;
 			simulationNumber++;
@@ -418,6 +925,7 @@ class FlightResultsStrip extends JPanel {
 				? current.stability - before.stability : Double.NaN;
 		String margin = delta(UnitGroup.UNITS_STABILITY_CALIBERS, change);
 		stabilityDelta.setText(edit == null ? "" : margin);
+		stabilityChange = edit == null ? Double.NaN : change;
 
 		boolean comparable = before != null && current.simulation == before.simulation
 				&& Objects.equals(current.options, before.options);
@@ -426,6 +934,7 @@ class FlightResultsStrip extends JPanel {
 					- before.flight.getOrDefault(metric, Double.NaN) : Double.NaN;
 			String result = delta(metric.units, difference);
 			deltas.get(metric).setText(edit == null ? "" : result);
+			deltaValues.put(metric, edit == null ? Double.NaN : difference);
 			if (recording && metric == Metric.APOGEE && edit != null) {
 				if (Double.compare(change, edit.stability) != 0 || Double.compare(difference, edit.apogee) != 0) {
 					edit.stability = change;
@@ -434,6 +943,7 @@ class FlightResultsStrip extends JPanel {
 				}
 			}
 		}
+		refreshTiles();
 	}
 
 	private static String format(UnitGroup units, double value) {
