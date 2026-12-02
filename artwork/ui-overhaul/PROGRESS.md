@@ -30,7 +30,8 @@ Shared state for any agent working on the overhaul. Read this, `AGENTS.md`, `CON
 | 1b Sections, placement sentence, computed values | `ui/01b-inspector-sections` | [#2](https://github.com/jwakey/BetterOpenRocket/pull/2) | Merged as `69039eec9`. |
 | 1c Multi-select mixed state (#2190) | `ui/01c-mixed-selection` | [#3](https://github.com/jwakey/BetterOpenRocket/pull/3) | Merged as `18d4ab116`. |
 | 2a Flight results strip | `ui/02a-flight-results` | [#4](https://github.com/jwakey/BetterOpenRocket/pull/4) | Merged as `5a48d3ddb`. Enable the strip in General preferences and open a new design window. |
-| 2 remaining | not started | | Edit deltas and history, stability range, drift, configured ejection delay, limits and warning actions. |
+| 2b Flight changes and edit history | `ui/02b-edit-history` | [#5](https://github.com/jwakey/BetterOpenRocket/pull/5) | Merged as `4a005a5a9`. |
+| 2 remaining | not started | | Next are the in-flight stability range, drift at landing and configured ejection delay. Limits and warning actions follow. |
 | 3 to 10 | not started | | |
 
 ### 1b implementation and verification
@@ -56,9 +57,15 @@ Windows verification passed 1,763 core tests and 548 Swing tests across runs. On
 
 ### 2a implementation and verification
 
-The optional row under the drawing shows the selected configuration, simulation status, apogee, rail exit speed, maximum speed, maximum Mach, maximum acceleration, optimum delay and landing speed. The original overlay remains available while Step 2 is in progress. The next change should associate completed results with undoable edits so the strip can show deltas and session history.
+The optional row under the drawing shows the selected configuration, simulation status, apogee, rail exit speed, maximum speed, maximum Mach, maximum acceleration, optimum delay and landing speed. The original overlay remains available while Step 2 is in progress.
 
 Windows checks passed 1,763 core tests and 529 Swing tests. Live OpenGL tests were excluded and one platform-specific font test skipped. A rendered-design check verified the strip against a completed background simulation, a new result after a tube length edit, and clearing the result on switching to a motorless configuration.
+
+### 2b implementation and verification
+
+The strip shows static stability in calibers and signed changes for all eight displayed metrics. Edit history lists the observed design edits in the current window with their configuration, stability change and apogee change. It groups edits at the document's undo boundaries and updates an open history table as results arrive. A missing baseline displays as unavailable. Switching configurations starts a fresh comparison and keeps the history rows.
+
+On Windows, `gradlew.bat core:test` passed 1,763 tests. The final `gradlew.bat -Dopenrocket.test.excludeLiveOpenGl=true swing:test` run passed 531 tests, skipped one platform-specific font test and excluded live OpenGL tests. A full-workspace check lengthened the Estes Alpha III body tube, verified the apogee difference against both background results, opened the named edit in history and switched to a motorless configuration. Linux and macOS interaction remain unverified.
 
 ## Local leftovers on Joe's machine (not needed by other agents)
 
