@@ -127,6 +127,7 @@ final class InspectorLook {
 		if (c instanceof UnitSelector unit) {
 			unit.setFont(WorkspaceStyle.mono(11));
 			unit.setForeground(WorkspaceStyle.color(Keys.MUTED));
+			unit.setQuiet(WorkspaceStyle.color(Keys.INPUT_LINE));
 			return;
 		}
 		if (c instanceof JComponent jc && !(c.getParent() instanceof JSpinner.DefaultEditor)
@@ -137,7 +138,9 @@ final class InspectorLook {
 		if (c instanceof JSpinner spinner) {
 			spinner.putClientProperty(FlatClientProperties.STYLE, "buttonStyle: none; arc: 8;"
 					+ " borderColor: $OR.ws.inputLine; focusedBorderColor: $OR.ws.accent; focusWidth: 0;"
-					+ " innerFocusWidth: 1; padding: 2,6,2,6");
+					+ " innerFocusWidth: 1; padding: 2,6,2,6; buttonArrowColor: $OR.ws.panel;"
+					+ " buttonHoverArrowColor: $OR.ws.faint; buttonPressedArrowColor: $OR.ws.muted;"
+					+ " buttonDisabledArrowColor: $Spinner.disabledBackground");
 			// The arrow buttons are made when the look is installed
 			spinner.updateUI();
 			if (spinner.getEditor() instanceof JSpinner.DefaultEditor editor) {
