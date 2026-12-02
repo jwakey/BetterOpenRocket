@@ -31,12 +31,9 @@ Shared state for any agent working on the overhaul. Read this, `AGENTS.md`, `CON
 - Keep coding while tests run. Subagents on independent steps in their own worktrees are allowed.
 - Do not run core tests in parallel forks: some core test classes (for example `FinBodyInterferenceTest`) build a `Rocket` before any test sets up the Guice injector, which poisons `FlightConfiguration` for the whole JVM. In one JVM this only works because those classes happen to run late. Gradle runs previously failed classes first, so after any core failure run `gradlew.bat core:cleanTest core:test` to reset the order.
 
-### 3c: open and merge the PR
+### 3c merged
 
-- Worktree `C:\Users\the_w\Documents\BOR-03`, branch `ui/03c-sensitivity`, one commit `972b968eb` on top of 3b (already merged).
-- `gradlew.bat swing:test "-Dopenrocket.test.excludeLiveOpenGl=true"`: 543 tests passed.
-- `gradlew.bat core:cleanTest core:test` was still running at handoff. Log: `C:\Users\the_w\AppData\Local\Temp\claude\f30da7af1dcedc8f\64f08094-748b-4c62-a019-b8b84820e206\scratchpad\core-03c.log`. If it is gone or failed, rerun it in BOR-03.
-- Draft PR body: `C:\Users\the_w\AppData\Local\Temp\claude\f30da7af1dcedc8f\64f08094-748b-4c62-a019-b8b84820e206\scratchpad\pr03c.md` (replace CORE_COUNT and SWING_COUNT). If that file is gone, write it from the commit message. Open the PR into `ui-overhaul` and merge it.
+PR [#11](https://github.com/jwakey/BetterOpenRocket/pull/11) merged as `e87bda163`. The final Windows core log recorded 1,763 passing tests. The prior handoff recorded 543 passing Swing tests with live OpenGL excluded and a successful app check on the simple model rocket.
 
 ### Step 4: finish on `ui/04a-drag-handles`
 
@@ -85,7 +82,7 @@ Verified in the app before the fixes: handles appear on the right points; draggi
 | 2e Strip replaces the painted overlay | `ui/02e-strip-replaces-overlay` | [#8](https://github.com/jwakey/BetterOpenRocket/pull/8) | Merged. Step 2 complete. |
 | 3a Contribution strip | `ui/03a-contribution-strip` | [#9](https://github.com/jwakey/BetterOpenRocket/pull/9) | Merged. |
 | 3b "What this part does to the flight" | `ui/03b-part-effect` | [#10](https://github.com/jwakey/BetterOpenRocket/pull/10) | Merged. |
-| 3c Sensitivity per +1 mm | `ui/03c-sensitivity` (pushed) | none yet | Committed and tested, PR not opened. See "Handoff" below. |
+| 3c Sensitivity per +1 mm | `ui/03c-sensitivity` (pushed) | [#11](https://github.com/jwakey/BetterOpenRocket/pull/11) | Merged as `e87bda163`. |
 | 4 Direct manipulation | `ui/04a-drag-handles` (pushed, based on 3c) | none yet | Three commits done, fixes in progress. See "Handoff". |
 | 5 Command bar | `ui/05-command-bar` (local only) | | Subagent stopped mid-work; uncommitted, untested. See "Handoff". |
 | 8 Flight analysis | `ui/08-flight-analysis` (local only) | | Subagent stopped early; three untracked files. See "Handoff". |
