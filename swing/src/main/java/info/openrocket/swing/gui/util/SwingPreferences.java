@@ -765,6 +765,14 @@ public class SwingPreferences extends ApplicationPreferences {
 		return getBoolean(DOCKED_COMPONENT_INSPECTOR, true);
 	}
 
+	public boolean isFlightResultsStripEnabled() {
+		return getBoolean("FlightResultsStrip", false);
+	}
+
+	public void setFlightResultsStripEnabled(boolean enabled) {
+		putBoolean("FlightResultsStrip", enabled);
+	}
+
 	public void setDockedComponentInspector(boolean docked) {
 		putBoolean(DOCKED_COMPONENT_INSPECTOR, docked);
 	}
