@@ -20,7 +20,11 @@ import info.openrocket.core.document.OpenRocketDocument;
 import info.openrocket.core.document.Simulation;
 import info.openrocket.core.l10n.Translator;
 import info.openrocket.core.rocketcomponent.FlightConfigurationId;
+import info.openrocket.core.motor.Motor;
 import info.openrocket.core.simulation.FlightData;
+import info.openrocket.core.simulation.FlightDataBranch;
+import info.openrocket.core.simulation.FlightDataType;
+import info.openrocket.core.simulation.FlightEvent;
 import info.openrocket.core.simulation.SimulationOptions;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.unit.UnitGroup;
@@ -33,12 +37,17 @@ class FlightResultsStrip extends JPanel {
 
 	private enum Metric {
 		APOGEE("RocketInfo.Apogee", UnitGroup.UNITS_DISTANCE, FlightData::getMaxAltitude),
+		MIN_STABILITY("FlightStrip.MinStability", UnitGroup.UNITS_STABILITY_CALIBERS,
+				data -> stabilityInFlight(data, true)),
+		MAX_STABILITY("FlightStrip.MaxStability", UnitGroup.UNITS_STABILITY_CALIBERS,
+				data -> stabilityInFlight(data, false)),
 		RAIL_EXIT("FlightStrip.RailExit", UnitGroup.UNITS_VELOCITY, FlightData::getLaunchRodVelocity),
 		SPEED("RocketInfo.Maxvelocity", UnitGroup.UNITS_VELOCITY, FlightData::getMaxVelocity),
 		MACH("FlightStrip.MaxMach", UnitGroup.UNITS_COEFFICIENT, FlightData::getMaxMachNumber),
 		ACCELERATION("RocketInfo.Maxacceleration", UnitGroup.UNITS_ACCELERATION, FlightData::getMaxAcceleration),
 		OPTIMUM_DELAY("FlightStrip.OptimumDelay", UnitGroup.UNITS_SHORT_TIME, FlightData::getOptimumDelay),
-		LANDING("FlightStrip.LandingSpeed", UnitGroup.UNITS_VELOCITY, FlightData::getGroundHitVelocity);
+		LANDING("FlightStrip.LandingSpeed", UnitGroup.UNITS_VELOCITY, FlightData::getGroundHitVelocity),
+		DRIFT("FlightStrip.LandingDrift", UnitGroup.UNITS_DISTANCE, FlightResultsStrip::landingDrift);
 
 		final String label;
 		final UnitGroup units;
@@ -88,6 +97,10 @@ class FlightResultsStrip extends JPanel {
 	private final JLabel stabilityDelta = new JLabel();
 	private final EnumMap<Metric, JLabel> deltas = new EnumMap<>(Metric.class);
 	private final JButton history = new JButton(trans.get("FlightStrip.History"));
+	private final JLabel delay = new JLabel();
+	private final JLabel delayAdvice = new JLabel();
+	private double ejectionDelay = Double.NaN;
+	private double optimumDelay = Double.NaN;
 	private FlightConfigurationId config;
 	private ModID revision;
 	private Sample current;
@@ -117,6 +130,95 @@ class FlightResultsStrip extends JPanel {
 		add(new JLabel(trans.get("ComponentAnalysisGeneralTab.TabStability")), "cell 2 0");
 		add(stability, "cell 2 1");
 		add(stabilityDelta, "cell 2 2");
+
+		int column = Metric.values().length + 2;
+		JLabel delayTitle = new JLabel(trans.get("FlightStrip.EjectionDelay"));
+		delayTitle.setLabelFor(delay);
+		add(delayTitle, "cell " + column + " 0");
+		add(delay, "cell " + column + " 1");
+		add(delayAdvice, "cell " + column + " 2");
+		updateDelay();
+	}
+
+	/**
+	 * Lowest or highest stability in calibers between leaving the launch guide and apogee, while the rocket flies
+	 * at least as fast as it left the guide, or NaN if the flight has no stored data points. Near apogee the speed
+	 * drops towards zero and the angle of attack grows, so the margin there says nothing about the flight.
+	 */
+	static double stabilityInFlight(FlightData data, boolean lowest) {
+		if (data.getBranchCount() == 0) {
+			return Double.NaN;
+		}
+		FlightDataBranch branch = data.getBranch(0);
+		List<Double> times = branch.get(FlightDataType.TYPE_TIME);
+		List<Double> margins = branch.get(FlightDataType.TYPE_STABILITY);
+		List<Double> speeds = branch.get(FlightDataType.TYPE_VELOCITY_TOTAL);
+		double guideSpeed = data.getLaunchRodVelocity();
+		if (times == null || margins == null) {
+			return Double.NaN;
+		}
+		FlightEvent start = branch.getFirstEvent(FlightEvent.Type.LAUNCHROD);
+		FlightEvent end = branch.getFirstEvent(FlightEvent.Type.APOGEE);
+		double from = start == null ? Double.NEGATIVE_INFINITY : start.getTime();
+		double to = end == null ? Double.POSITIVE_INFINITY : end.getTime();
+		double result = Double.NaN;
+		for (int i = 0; i < Math.min(times.size(), margins.size()); i++) {
+			double time = times.get(i);
+			double margin = margins.get(i);
+			if (time < from || time > to || !Double.isFinite(margin)) {
+				continue;
+			}
+			if (speeds != null && i < speeds.size() && Double.isFinite(guideSpeed) && speeds.get(i) < guideSpeed) {
+				continue;
+			}
+			if (Double.isNaN(result) || (lowest ? margin < result : margin > result)) {
+				result = margin;
+			}
+		}
+		return result;
+	}
+
+	/** Horizontal distance from the launch point at landing, or NaN if the flight has no stored data points. */
+	static double landingDrift(FlightData data) {
+		if (data.getBranchCount() == 0) {
+			return Double.NaN;
+		}
+		return data.getBranch(0).getLast(FlightDataType.TYPE_POSITION_XY);
+	}
+
+	/**
+	 * Set the ejection delay configured for the selected flight's last-burning motor, or NaN if it has none.
+	 * {@link Motor#PLUGGED_DELAY} means the motor is plugged.
+	 */
+	void setEjectionDelay(double delay) {
+		ejectionDelay = delay;
+		updateDelay();
+	}
+
+	private void updateDelay() {
+		if (Double.isNaN(ejectionDelay)) {
+			delay.setText(trans.get("RocketInfo.apogeeValue"));
+			delayAdvice.setText("");
+			return;
+		}
+		if (ejectionDelay == Motor.PLUGGED_DELAY) {
+			delay.setText(trans.get("TCMotorSelPan.delayBox.Plugged"));
+			delayAdvice.setText("");
+			return;
+		}
+		delay.setText(UnitGroup.UNITS_SHORT_TIME.toStringUnit(ejectionDelay));
+		if (!Double.isFinite(optimumDelay)) {
+			delayAdvice.setText("");
+			return;
+		}
+		String difference = UnitGroup.UNITS_SHORT_TIME.toStringUnit(Math.abs(ejectionDelay - optimumDelay));
+		if (difference.equals(UnitGroup.UNITS_SHORT_TIME.toStringUnit(0))) {
+			delayAdvice.setText(trans.get("FlightStrip.DelayAtOptimum"));
+		} else if (ejectionDelay < optimumDelay) {
+			delayAdvice.setText(String.format(trans.get("FlightStrip.DelayEarly"), difference));
+		} else {
+			delayAdvice.setText(String.format(trans.get("FlightStrip.DelayLate"), difference));
+		}
 	}
 
 	boolean observeDesign(OpenRocketDocument document, double margin, DisplayConditions display) {
@@ -188,6 +290,8 @@ class FlightResultsStrip extends JPanel {
 				current.flight.put(metric, number);
 			}
 		}
+		optimumDelay = data == null ? Double.NaN : data.getOptimumDelay();
+		updateDelay();
 		if (current != null) {
 			current.simulation = simulationNumber;
 			SimulationOptions conditions = simulation == null ? null : simulation.getSimulatedConditions();

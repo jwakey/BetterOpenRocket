@@ -1,6 +1,8 @@
 package info.openrocket.swing.gui.scalefigure;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.List;
@@ -11,7 +13,11 @@ import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 
 import info.openrocket.core.document.OpenRocketDocumentFactory;
+import info.openrocket.core.motor.Motor;
 import info.openrocket.core.simulation.FlightData;
+import info.openrocket.core.simulation.FlightDataBranch;
+import info.openrocket.core.simulation.FlightDataType;
+import info.openrocket.core.simulation.FlightEvent;
 import info.openrocket.core.unit.UnitGroup;
 import info.openrocket.core.util.TestRockets;
 import info.openrocket.swing.util.BaseTestCase;
@@ -23,10 +29,13 @@ class FlightResultsStripTest extends BaseTestCase {
 			FlightResultsStrip strip = new FlightResultsStrip();
 			FlightData summary = new FlightData(160, 42, 85, 0.13, 4, 23, 6, 15, 8, 3);
 			strip.showResult("Flight A", "Ready", summary);
-			assertEquals(List.of(UnitGroup.UNITS_DISTANCE.toStringUnit(160), UnitGroup.UNITS_VELOCITY.toStringUnit(15),
+			// A summary-only flight has no data points for the stability range, drift or delay advice
+			String none = displayedValues(strip).get(1);
+			assertEquals(List.of(UnitGroup.UNITS_DISTANCE.toStringUnit(160), none, none,
+					UnitGroup.UNITS_VELOCITY.toStringUnit(15),
 					UnitGroup.UNITS_VELOCITY.toStringUnit(42), UnitGroup.UNITS_COEFFICIENT.toStringUnit(0.13),
 					UnitGroup.UNITS_ACCELERATION.toStringUnit(85), UnitGroup.UNITS_SHORT_TIME.toStringUnit(3),
-					UnitGroup.UNITS_VELOCITY.toStringUnit(6)), displayedValues(strip));
+					UnitGroup.UNITS_VELOCITY.toStringUnit(6), none, none), displayedValues(strip));
 
 			strip.showResult("Flight B", "Calculating", null);
 			List<String> missing = displayedValues(strip);
@@ -100,6 +109,78 @@ class FlightResultsStripTest extends BaseTestCase {
 			strip.showResult("A", "Calculating", null);
 			assertEquals(expected, table.getValueAt(0, 3));
 		});
+	}
+
+	@Test
+	void stabilityRangeCoversGuideExitToApogeeAndDriftIsTheLandingDistance() {
+		FlightDataBranch branch = new FlightDataBranch("Sustainer", FlightDataType.TYPE_TIME,
+				FlightDataType.TYPE_STABILITY, FlightDataType.TYPE_POSITION_XY);
+		double[][] points = { { 0, 0.5, 0 }, { 0.5, 1.2, 0 }, { 1, 2.4, 3 }, { 2, 1.8, 10 }, { 3, 0.2, 40 } };
+		for (double[] point : points) {
+			branch.addPoint();
+			branch.setValue(FlightDataType.TYPE_TIME, point[0]);
+			branch.setValue(FlightDataType.TYPE_STABILITY, point[1]);
+			branch.setValue(FlightDataType.TYPE_POSITION_XY, point[2]);
+		}
+		branch.addEvent(new FlightEvent(FlightEvent.Type.LAUNCHROD, 0.4));
+		branch.addEvent(new FlightEvent(FlightEvent.Type.APOGEE, 2.5));
+		FlightData data = new FlightData(branch);
+
+		// Values on the guide (0.5 cal) and after apogee (0.2 cal) are left out
+		assertEquals(1.2, FlightResultsStrip.stabilityInFlight(data, true), 1e-9);
+		assertEquals(2.4, FlightResultsStrip.stabilityInFlight(data, false), 1e-9);
+		assertEquals(40, FlightResultsStrip.landingDrift(data), 1e-9);
+	}
+
+	@Test
+	void stabilityRangeLeavesOutTheSlowArcBeforeApogee() {
+		FlightDataBranch branch = new FlightDataBranch("Sustainer", FlightDataType.TYPE_TIME,
+				FlightDataType.TYPE_STABILITY, FlightDataType.TYPE_VELOCITY_TOTAL, FlightDataType.TYPE_ALTITUDE);
+		double[][] points = { { 0.5, 1.2, 15 }, { 1, 2.4, 60 }, { 2, 1.8, 20 }, { 2.4, -9, 3 } };
+		double altitude = 0;
+		for (double[] point : points) {
+			branch.addPoint();
+			branch.setValue(FlightDataType.TYPE_TIME, point[0]);
+			branch.setValue(FlightDataType.TYPE_STABILITY, point[1]);
+			branch.setValue(FlightDataType.TYPE_VELOCITY_TOTAL, point[2]);
+			altitude += point[2];
+			branch.setValue(FlightDataType.TYPE_ALTITUDE, altitude);
+		}
+		// Leaves the guide at 15 m/s; the last point is at 3 m/s just before apogee
+		branch.addEvent(new FlightEvent(FlightEvent.Type.LAUNCHROD, 0.5));
+		branch.addEvent(new FlightEvent(FlightEvent.Type.APOGEE, 2.5));
+		FlightData data = new FlightData(branch);
+
+		assertEquals(15, data.getLaunchRodVelocity(), 1e-9);
+		assertEquals(1.2, FlightResultsStrip.stabilityInFlight(data, true), 1e-9);
+	}
+
+	@Test
+	void ejectionDelayIsComparedWithTheOptimum() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			FlightResultsStrip strip = new FlightResultsStrip();
+			strip.setEjectionDelay(5);
+			strip.showResult("A", "Ready", new FlightData(100, 0, 0, 0, 0, 0, 0, 0, 0, 7));
+			List<String> texts = labelTexts(strip);
+			assertTrue(texts.contains(UnitGroup.UNITS_SHORT_TIME.toStringUnit(5)), texts.toString());
+			// The test translator shows the key instead of "2 s before optimum"
+			assertTrue(texts.stream().anyMatch(FlightResultsStripTest::isEarlyAdvice), "No early advice in " + texts);
+
+			strip.setEjectionDelay(9);
+			assertTrue(labelTexts(strip).stream().anyMatch(t -> t.contains("DelayLate") || t.contains("after")));
+
+			strip.setEjectionDelay(Motor.PLUGGED_DELAY);
+			assertFalse(labelTexts(strip).stream().anyMatch(FlightResultsStripTest::isEarlyAdvice));
+		});
+	}
+
+	private static boolean isEarlyAdvice(String text) {
+		return text.contains("DelayEarly") || text.contains(UnitGroup.UNITS_SHORT_TIME.toStringUnit(2) + " before");
+	}
+
+	private static List<String> labelTexts(FlightResultsStrip strip) {
+		return Arrays.stream(strip.getComponents()).filter(JLabel.class::isInstance)
+				.map(label -> ((JLabel) label).getText()).toList();
 	}
 
 	private static List<String> displayedValues(FlightResultsStrip strip) {

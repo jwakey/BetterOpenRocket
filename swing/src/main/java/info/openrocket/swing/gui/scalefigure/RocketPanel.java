@@ -31,6 +31,7 @@ import info.openrocket.core.util.Coordinate;
 import info.openrocket.core.util.CoordinateIF;
 import info.openrocket.core.util.MathUtil;
 import info.openrocket.core.unit.CaliberUnit;
+import info.openrocket.core.motor.MotorConfiguration;
 import info.openrocket.core.util.ModID;
 import info.openrocket.core.util.StateChangeListener;
 import info.openrocket.core.preferences.DocumentPreferences;
@@ -1700,6 +1701,7 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		}
 		FlightConfiguration config = document.getSelectedConfiguration();
 		String name = config.getName();
+		flightResults.setEjectionDelay(lastMotorEjectionDelay(config));
 		if (!((SwingPreferences) Application.getPreferences()).computeFlightInBackground()) {
 			flightResults.showResult(name, trans.get("FlightStrip.Disabled"), null);
 			return;
@@ -1722,6 +1724,22 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 			return;
 		}
 		flightResults.showResult(name, trans.get("FlightStrip.NoSimulation"), null);
+	}
+
+	/**
+	 * Returns the ejection delay of the motor in the uppermost stage, which burns last, or NaN without motors.
+	 */
+	private static double lastMotorEjectionDelay(FlightConfiguration config) {
+		MotorConfiguration last = null;
+		int lastStage = Integer.MAX_VALUE;
+		for (MotorConfiguration motor : config.getActiveMotors()) {
+			int stage = ((RocketComponent) motor.getMount()).getStageNumber();
+			if (stage < lastStage) {
+				last = motor;
+				lastStage = stage;
+			}
+		}
+		return last == null ? Double.NaN : last.getEjectionDelay();
 	}
 
 	/**
