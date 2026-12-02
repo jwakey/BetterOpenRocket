@@ -773,6 +773,53 @@ public class SwingPreferences extends ApplicationPreferences {
 		putBoolean("FlightResultsStrip", enabled);
 	}
 
+	//// Flight limits shown in the flight results strip. Zero turns a limit off.
+
+	/** Lowest acceptable speed when leaving the launch guide, in m/s. */
+	public double getFlightLimitMinRailExit() {
+		return getDouble("FlightLimitMinRailExit", 15.0);
+	}
+
+	public void setFlightLimitMinRailExit(double speed) {
+		putDouble("FlightLimitMinRailExit", Math.max(0, speed));
+	}
+
+	/** Lowest acceptable stability during the flight, in calibers. */
+	public double getFlightLimitMinStability() {
+		return getDouble("FlightLimitMinStability", 1.0);
+	}
+
+	public void setFlightLimitMinStability(double calibers) {
+		putDouble("FlightLimitMinStability", Math.max(0, calibers));
+	}
+
+	/** Highest acceptable stability during the flight, in calibers. */
+	public double getFlightLimitMaxStability() {
+		return getDouble("FlightLimitMaxStability", 0);
+	}
+
+	public void setFlightLimitMaxStability(double calibers) {
+		putDouble("FlightLimitMaxStability", Math.max(0, calibers));
+	}
+
+	/** Highest acceptable landing speed, in m/s. */
+	public double getFlightLimitMaxLandingSpeed() {
+		return getDouble("FlightLimitMaxLandingSpeed", 0);
+	}
+
+	public void setFlightLimitMaxLandingSpeed(double speed) {
+		putDouble("FlightLimitMaxLandingSpeed", Math.max(0, speed));
+	}
+
+	/** Highest acceptable apogee, such as a waiver ceiling, in m. */
+	public double getFlightLimitCeiling() {
+		return getDouble("FlightLimitCeiling", 0);
+	}
+
+	public void setFlightLimitCeiling(double altitude) {
+		putDouble("FlightLimitCeiling", Math.max(0, altitude));
+	}
+
 	public void setDockedComponentInspector(boolean docked) {
 		putBoolean(DOCKED_COMPONENT_INSPECTOR, docked);
 	}

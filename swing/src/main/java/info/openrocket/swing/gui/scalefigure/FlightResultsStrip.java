@@ -6,7 +6,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.function.ToDoubleFunction;
+
+import javax.swing.BorderFactory;
 
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -29,6 +32,8 @@ import info.openrocket.core.simulation.SimulationOptions;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.unit.UnitGroup;
 import info.openrocket.core.util.ModID;
+import info.openrocket.swing.gui.theme.UITheme;
+import info.openrocket.swing.gui.util.Icons;
 import net.miginfocom.swing.MigLayout;
 
 /** Summary of the selected flight, using the same simulation as the design view. */
@@ -57,6 +62,41 @@ class FlightResultsStrip extends JPanel {
 			this.label = label;
 			this.units = units;
 			this.value = value;
+		}
+	}
+
+	/** A user limit that a flight can break. */
+	enum Limit {
+		RAIL_EXIT(Metric.RAIL_EXIT, true, "FlightStrip.Limit.AtLeast", "FlightStrip.Warn.RailExit"),
+		MIN_STABILITY(Metric.MIN_STABILITY, true, "FlightStrip.Limit.AtLeast", "FlightStrip.Warn.MinStability"),
+		MAX_STABILITY(Metric.MAX_STABILITY, false, "FlightStrip.Limit.AtMost", "FlightStrip.Warn.MaxStability"),
+		LANDING(Metric.LANDING, false, "FlightStrip.Limit.AtMost", "FlightStrip.Warn.Landing"),
+		CEILING(Metric.APOGEE, false, "FlightStrip.Limit.Ceiling", "FlightStrip.Warn.Ceiling");
+
+		final Metric metric;
+		final boolean lower;
+		final String limitText;
+		final String warningText;
+
+		Limit(Metric metric, boolean lower, String limitText, String warningText) {
+			this.metric = metric;
+			this.lower = lower;
+			this.limitText = limitText;
+			this.warningText = warningText;
+		}
+
+		/** Whether the value breaks the limit. Zero or unknown limits and unknown values never do. */
+		boolean isBrokenBy(double value, double limit) {
+			if (!(limit > 0) || !Double.isFinite(value)) {
+				return false;
+			}
+			// Compare as displayed, so a value shown equal to the limit passes
+			String shownValue = metric.units.toStringUnit(value);
+			String shownLimit = metric.units.toStringUnit(limit);
+			if (shownValue.equals(shownLimit)) {
+				return false;
+			}
+			return lower ? value < limit : value > limit;
 		}
 	}
 
@@ -100,6 +140,11 @@ class FlightResultsStrip extends JPanel {
 	private final JLabel delay = new JLabel();
 	private final JLabel delayAdvice = new JLabel();
 	private double ejectionDelay = Double.NaN;
+	private final EnumMap<Limit, Double> limits = new EnumMap<>(Limit.class);
+	private final EnumMap<Metric, JLabel> limitLabels = new EnumMap<>(Metric.class);
+	private final EnumMap<Metric, Double> shown = new EnumMap<>(Metric.class);
+	private final JPanel warnings = new JPanel(new MigLayout("ins 0, gapx rel, hidemode 3"));
+	private Consumer<Limit> limitAction = limit -> { };
 	private double optimumDelay = Double.NaN;
 	private FlightConfigurationId config;
 	private ModID revision;
@@ -126,7 +171,13 @@ class FlightResultsStrip extends JPanel {
 			JLabel delta = new JLabel();
 			deltas.put(metric, delta);
 			add(delta, "cell " + column + " 2");
+			JLabel limit = new JLabel();
+			limit.setForeground(UITheme.getColor(UITheme.Keys.TEXT_DIM));
+			limitLabels.put(metric, limit);
+			add(limit, "cell " + column + " 3");
 		}
+		add(warnings, "cell 0 4, spanx, growx");
+		warnings.setVisible(false);
 		add(new JLabel(trans.get("ComponentAnalysisGeneralTab.TabStability")), "cell 2 0");
 		add(stability, "cell 2 1");
 		add(stabilityDelta, "cell 2 2");
@@ -184,6 +235,62 @@ class FlightResultsStrip extends JPanel {
 			return Double.NaN;
 		}
 		return data.getBranch(0).getLast(FlightDataType.TYPE_POSITION_XY);
+	}
+
+	/**
+	 * Set the limits to check flights against. Missing, zero or negative limits are off.
+	 */
+	void setLimits(Map<Limit, Double> values) {
+		limits.clear();
+		limits.putAll(values);
+		updateLimits();
+	}
+
+	/** Set what happens when the user clicks the warning for a broken limit. */
+	void setLimitAction(Consumer<Limit> action) {
+		limitAction = action;
+	}
+
+	/** Returns the limits that the shown flight breaks, in display order. */
+	List<Limit> brokenLimits() {
+		List<Limit> broken = new ArrayList<>();
+		for (Limit limit : Limit.values()) {
+			if (limit.isBrokenBy(shown.getOrDefault(limit.metric, Double.NaN), limits.getOrDefault(limit, 0.0))) {
+				broken.add(limit);
+			}
+		}
+		return broken;
+	}
+
+	private void updateLimits() {
+		for (JLabel label : limitLabels.values()) {
+			label.setText("");
+		}
+		for (Limit limit : Limit.values()) {
+			double value = limits.getOrDefault(limit, 0.0);
+			if (value > 0) {
+				limitLabels.get(limit.metric).setText(String.format(trans.get(limit.limitText),
+						limit.metric.units.toStringUnit(value)));
+			}
+		}
+
+		warnings.removeAll();
+		for (Limit limit : brokenLimits()) {
+			JButton chip = new JButton(String.format(trans.get(limit.warningText),
+					limit.metric.units.toStringUnit(shown.get(limit.metric)),
+					limit.metric.units.toStringUnit(limits.get(limit))));
+			chip.setIcon(Icons.WARNING_NORMAL);
+			chip.setToolTipText(trans.get("FlightStrip.Warn.ttip"));
+			chip.setBorder(BorderFactory.createCompoundBorder(
+					BorderFactory.createLineBorder(UITheme.getColor(UITheme.Keys.WARNING), 1, true),
+					BorderFactory.createEmptyBorder(1, 6, 1, 8)));
+			chip.setContentAreaFilled(false);
+			chip.addActionListener(event -> limitAction.accept(limit));
+			warnings.add(chip);
+		}
+		warnings.setVisible(warnings.getComponentCount() > 0);
+		revalidate();
+		repaint();
 	}
 
 	/**
@@ -286,12 +393,14 @@ class FlightResultsStrip extends JPanel {
 		for (Metric metric : Metric.values()) {
 			double number = data == null ? Double.NaN : metric.value.applyAsDouble(data);
 			values.get(metric).setText(format(metric.units, number));
+			shown.put(metric, number);
 			if (current != null) {
 				current.flight.put(metric, number);
 			}
 		}
 		optimumDelay = data == null ? Double.NaN : data.getOptimumDelay();
 		updateDelay();
+		updateLimits();
 		if (current != null) {
 			current.simulation = simulationNumber;
 			SimulationOptions conditions = simulation == null ? null : simulation.getSimulatedConditions();

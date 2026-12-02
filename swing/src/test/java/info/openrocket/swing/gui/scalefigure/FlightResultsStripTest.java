@@ -6,7 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
+import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
 
@@ -172,6 +174,59 @@ class FlightResultsStripTest extends BaseTestCase {
 			strip.setEjectionDelay(Motor.PLUGGED_DELAY);
 			assertFalse(labelTexts(strip).stream().anyMatch(FlightResultsStripTest::isEarlyAdvice));
 		});
+	}
+
+	@Test
+	void brokenLimitsBecomeWarningsThatShowTheirSource() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			FlightResultsStrip strip = new FlightResultsStrip();
+			List<FlightResultsStrip.Limit> clicked = new java.util.ArrayList<>();
+			strip.setLimitAction(clicked::add);
+			strip.setLimits(Map.of(FlightResultsStrip.Limit.RAIL_EXIT, 15.0, FlightResultsStrip.Limit.LANDING, 5.0,
+					FlightResultsStrip.Limit.CEILING, 0.0));
+			// Apogee 160 m, landing at 6 m/s, leaving the guide at 12 m/s
+			strip.showResult("A", "Ready", new FlightData(160, 42, 85, 0.13, 4, 23, 6, 12, 8, 3));
+
+			assertEquals(List.of(FlightResultsStrip.Limit.RAIL_EXIT, FlightResultsStrip.Limit.LANDING),
+					strip.brokenLimits());
+			List<JButton> chips = warningChips(strip);
+			assertEquals(2, chips.size());
+			chips.get(0).doClick();
+			assertEquals(List.of(FlightResultsStrip.Limit.RAIL_EXIT), clicked);
+
+			// A good flight clears the warnings
+			strip.showResult("A", "Ready", new FlightData(160, 42, 85, 0.13, 4, 23, 4, 20, 8, 3));
+			assertTrue(strip.brokenLimits().isEmpty());
+			assertTrue(warningChips(strip).isEmpty());
+
+			// Unknown values never break a limit
+			strip.showResult("A", "Calculating", null);
+			assertTrue(strip.brokenLimits().isEmpty());
+		});
+	}
+
+	@Test
+	void valuesShownEqualToTheLimitPass() {
+		FlightResultsStrip.Limit railExit = FlightResultsStrip.Limit.RAIL_EXIT;
+		assertFalse(railExit.isBrokenBy(14.9999, 15));
+		assertTrue(railExit.isBrokenBy(10, 15));
+		assertFalse(railExit.isBrokenBy(10, 0), "Zero turns a limit off");
+		assertTrue(FlightResultsStrip.Limit.CEILING.isBrokenBy(1600, 1500));
+		assertFalse(FlightResultsStrip.Limit.CEILING.isBrokenBy(1400, 1500));
+	}
+
+	private static List<JButton> warningChips(FlightResultsStrip strip) {
+		List<JButton> chips = new java.util.ArrayList<>();
+		for (java.awt.Component c : strip.getComponents()) {
+			if (c instanceof javax.swing.JPanel panel && panel.isVisible()) {
+				for (java.awt.Component child : panel.getComponents()) {
+					if (child instanceof JButton button) {
+						chips.add(button);
+					}
+				}
+			}
+		}
+		return chips;
 	}
 
 	private static boolean isEarlyAdvice(String text) {

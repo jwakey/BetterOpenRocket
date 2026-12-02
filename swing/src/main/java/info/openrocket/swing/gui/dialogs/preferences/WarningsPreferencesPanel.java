@@ -10,6 +10,7 @@ public class WarningsPreferencesPanel extends PreferencesPanel {
 	/** Creates the warning preferences panel. */
 	public WarningsPreferencesPanel() {
 		super(new MigLayout("fillx", "[grow]"));
+		add(new FlightLimitsPanel(preferences), "growx, wmin 0, wrap para");
 		add(new RecoveryWarningsPanel(preferences), "growx, wmin 0");
 	}
 }
