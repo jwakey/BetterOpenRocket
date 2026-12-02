@@ -260,14 +260,18 @@ final class FlightPlaybackScene implements RocketFigure3d.FlightView {
 		double weight = value(FlightDataType.TYPE_MASS, t) * value(FlightDataType.TYPE_GRAVITY, t);
 		double normal = 0.5 * value(FlightDataType.TYPE_AIR_DENSITY, t) * air.lengthSquared()
 				* value(FlightDataType.TYPE_REFERENCE_AREA, t) * value(FlightDataType.TYPE_NORMAL_FORCE_COEFF, t);
-		float forceScale = (float) (0.7 * length / Math.sqrt(Math.max(0.001, weight)));
+		double largestForce = 0.001;
+		for (double force : new double[] { thrust, drag, normal, weight }) {
+			if (Double.isFinite(force)) largestForce = Math.max(largestForce, Math.abs(force));
+		}
+		float forceScale = (float) (0.65 * length / Math.sqrt(largestForce));
 		Vector3f lateral = new Vector3f(axis).mul(axis.dot(air)).sub(air);
-		vector(g, shown, w, h, body, axis, thrust, forceScale, label("Thrust"), UnitGroup.UNITS_FORCE, new Color(0, 120, 75));
-		vector(g, shown, w, h, body, new Vector3f(air).negate(), drag, forceScale, label("Drag"), UnitGroup.UNITS_FORCE, new Color(200, 90, 0));
-		vector(g, shown, w, h, body, lateral, normal, forceScale, label("Normal"), UnitGroup.UNITS_FORCE, new Color(145, 76, 120));
-		vector(g, shown, w, h, body, new Vector3f(0,-1,0), weight, forceScale, label("Weight"), UnitGroup.UNITS_FORCE, ink);
-		vector(g, shown, w, h, body, velocity, velocity.length(), length / 5, label("Velocity"), UnitGroup.UNITS_VELOCITY, new Color(0, 106, 180));
-		vector(g, shown, w, h, body, wind, windSpeed, length / 4, label("Wind"), UnitGroup.UNITS_VELOCITY, new Color(0, 130, 150));
+		vector(g, shown, w, h, body, axis, thrust, forceScale, 0, label("Thrust"), UnitGroup.UNITS_FORCE, new Color(0, 120, 75));
+		vector(g, shown, w, h, body, new Vector3f(air).negate(), drag, forceScale, 1, label("Drag"), UnitGroup.UNITS_FORCE, new Color(200, 90, 0));
+		vector(g, shown, w, h, body, lateral, normal, forceScale, 2, label("Normal"), UnitGroup.UNITS_FORCE, new Color(145, 76, 120));
+		vector(g, shown, w, h, body, new Vector3f(0,-1,0), weight, forceScale, 3, label("Weight"), UnitGroup.UNITS_FORCE, ink);
+		vector(g, shown, w, h, body, velocity, velocity.length(), length / 20, 4, label("Velocity"), UnitGroup.UNITS_VELOCITY, new Color(0, 106, 180));
+		vector(g, shown, w, h, body, wind, windSpeed, length / 4, 5, label("Wind"), UnitGroup.UNITS_VELOCITY, new Color(0, 130, 150));
 		Quaternionf orientation = main.flight().getOrientation(t);
 		Vector3f[] axes = { new Vector3f(0,1,0), new Vector3f(1,0,0), new Vector3f(0,0,-1) };
 		String[] names = {"Z", "X", "Y"};
@@ -291,7 +295,7 @@ final class FlightPlaybackScene implements RocketFigure3d.FlightView {
 	}
 
 	private static void vector(Graphics2D g, Frame shown, int w, int h, Vector3f body, Vector3f direction,
-			double magnitude, float scale, String name, UnitGroup unit, Color color) {
+			double magnitude, float scale, int row, String name, UnitGroup unit, Color color) {
 		if (!Double.isFinite(magnitude) || magnitude == 0 || !(direction.lengthSquared() > 1e-8) || !Float.isFinite(scale)) return;
 		Vector3f tip = new Vector3f(body).fma((float) Math.copySign(Math.sqrt(Math.abs(magnitude)) * scale, magnitude),
 				new Vector3f(direction).normalize());
@@ -303,6 +307,8 @@ final class FlightPlaybackScene implements RocketFigure3d.FlightView {
 		for (double s : new double[] { -0.5, 0.5 }) {
 			g.drawLine(b.x, b.y, b.x - (int) (7 * Math.cos(angle + s)), b.y - (int) (7 * Math.sin(angle + s)));
 		}
-		g.drawString(name + " " + unit.toStringUnit(magnitude), b.x + 4, b.y - 3);
+		int baseline = (row + 1) * g.getFontMetrics().getHeight() + 4;
+		g.drawLine(8, baseline - 4, 24, baseline - 4);
+		g.drawString(name + " " + unit.toStringUnit(magnitude), 29, baseline);
 	}
 }
