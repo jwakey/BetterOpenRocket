@@ -5,6 +5,7 @@ import java.awt.Dimension;
 import java.awt.Window;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Hashtable;
 import java.util.List;
 import java.util.function.DoubleConsumer;
 
@@ -97,6 +98,16 @@ final class FlightPlaybackDialog extends JDialog {
 				frames.add(shot);
 				frames.sort(Comparator.comparingDouble(FlightPlaybackScene.CameraShot::time));
 				scene.keys = List.copyOf(frames);
+				var marks = new Hashtable<Integer, JLabel>();
+				for (var frame : frames) {
+					var tick = new JLabel("\u25b2");
+					String time = UnitGroup.UNITS_TIME.toStringUnit(frame.time());
+					tick.setToolTipText(time);
+					tick.getAccessibleContext().setAccessibleName(time);
+					marks.put(sliderPosition(frame.time()), tick);
+				}
+				slider.setLabelTable(marks);
+				slider.setPaintLabels(true);
 				keyframe.setText(label("AddKey") + " (" + frames.size() + ")");
 			}
 		});
@@ -145,6 +156,10 @@ final class FlightPlaybackDialog extends JDialog {
 
 	private static String label(String name) { return FlightPlaybackScene.label(name); }
 
+	private int sliderPosition(double time) {
+		return (int) Math.round(time / Math.max(clock.getEnd(), 1e-9) * slider.getMaximum());
+	}
+
 	private void togglePlaying() {
 		if (timer.isRunning()) timer.stop();
 		else {
@@ -183,7 +198,7 @@ final class FlightPlaybackDialog extends JDialog {
 		double t = clock.getTime();
 		scene.time = t;
 		updating = true;
-		slider.setValue((int) Math.round(t / Math.max(clock.getEnd(), 1e-9) * slider.getMaximum()));
+		slider.setValue(sliderPosition(t));
 		updating = false;
 		play.setText(label(timer.isRunning() ? "Pause" : "Play"));
 		timeline.setText(UnitGroup.UNITS_SHORT_TIME.toStringUnit(t));
