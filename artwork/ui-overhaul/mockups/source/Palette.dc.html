@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OpenRocket command bar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1D5FC7}a:hover{color:#123F86}
+.num{font-family:'IBM Plex Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#59606C}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 14px;font-size:13px}
+.k{font:500 11px 'IBM Plex Mono',monospace;color:#59606C;border:1px solid #D8DCE2;border-radius:4px;padding:1px 5px}
+</style>
+</helmet>
+<div style="width: 760px; height: 620px; box-sizing: border-box; padding: 36px 60px; background: #5B636E; font-family: Inter, system-ui, sans-serif; color: #16191D;">
+  <div role="dialog" aria-label="Command bar" style="background: #fff; border-radius: 10px; overflow: hidden; display: flex; flex-direction: column;">
+    <label style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid #E1E4E9;">
+      <svg width="16" height="16" viewBox="0 0 14 14" aria-hidden="true"><circle cx="6" cy="6" r="4.5" stroke="#59606C" fill="none" stroke-width="1.5"/><path d="M9.5 9.5L13 13" stroke="#59606C" stroke-width="1.5"/></svg>
+      <input type="text" value="fin" aria-label="Command" style="flex: 1; border: 0; font: 500 16px Inter, sans-serif; outline: none;">
+      <span class="num" style="font-size: 11px; color: #59606C;">selection: Lower airframe</span>
+    </label>
+
+    <div style="padding: 8px 14px 2px;" class="lbl">Insert into Lower airframe</div>
+    <div class="it" style="background: #E8F0FC; border-left: 3px solid #1D5FC7;"><span><b>Trapezoidal fin set</b> <span style="color: #59606C;">at aft end, 3 fins, sized to 1.5 cal</span></span><span class="k">Enter</span></div>
+    <div class="it"><span>Elliptical fin set</span><span class="k">↓</span></div>
+    <div class="it"><span>Freeform fin set <span style="color: #59606C;">opens point editor</span></span><span class="k">↓</span></div>
+    <div class="it"><span>Tube fins</span><span class="k">↓</span></div>
+
+    <div style="padding: 8px 14px 2px; border-top: 1px solid #EEF0F3;" class="lbl">Not here, and why</div>
+    <div class="it" style="color: #59606C;"><span>Trapezoidal fins in <b style="color: #3D4450;">Nose cone</b>: nose cones and transitions only take freeform fins. <a href="#">Insert freeform there</a></span><span></span></div>
+    <div class="it" style="color: #59606C;"><span>Fins in <b style="color: #3D4450;">Motor mount</b>: inner tubes hold rings, blocks and recovery, not external parts.</span><span></span></div>
+
+    <div style="padding: 8px 14px 2px; border-top: 1px solid #EEF0F3;" class="lbl">Find</div>
+    <div class="it"><span>Fin set <span style="color: #59606C;">/ Lower airframe / 142 g</span></span><span class="k">select</span></div>
+
+    <div style="padding: 8px 14px 2px; border-top: 1px solid #EEF0F3;" class="lbl">Actions on Fin set</div>
+    <div class="it"><span>Convert to freeform</span><span class="k">Ctrl Shift F</span></div>
+    <div class="it"><span>Split into 3 separate fins</span><span></span></div>
+    <div class="it"><span>Fit fin tabs to centering rings</span><span></span></div>
+    <div class="it"><span>Size fins for target stability… <span style="color: #59606C;">solve height for 1.8 cal at rail exit</span></span><span></span></div>
+    <div class="it" style="padding-bottom: 12px;"><span>Plot fin CNα and CP vs. Mach</span><span></span></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":760,"height":620}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

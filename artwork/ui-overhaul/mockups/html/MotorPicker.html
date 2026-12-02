@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OpenRocket motor picker</title>
+
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#E9ECF0}
+a{color:#1D5FC7}a:hover{color:#123F86}
+.num{font-family:'IBM Plex Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#59606C}
+.seg{border:1px solid #CDD2D9;background:#fff;padding:3px 8px;font:500 11.5px Inter,sans-serif;color:#3D4450;cursor:pointer}
+.seg.on{background:#16191D;color:#fff;border-color:#16191D}
+.mt th,.mt td{padding:6px 8px;text-align:right;white-space:nowrap;border-bottom:1px solid #EEF0F3}
+.mt th:first-child,.mt td:first-child{text-align:left}
+.mt th{position:sticky;top:0;background:#F6F7F9}
+.cr{display:grid;grid-template-columns:minmax(0,1fr) 70px;gap:6px;align-items:center;font-size:12.5px;padding:3px 0}
+.inp{width:100%;box-sizing:border-box;border:1px solid #CDD2D9;border-radius:4px;padding:3px 6px;font:500 12px 'IBM Plex Mono',monospace;text-align:right}
+</style>
+</helmet>
+<div style="min-height: 900px; display: flex; flex-direction: column; font-family: Inter, system-ui, sans-serif; color: #16191D; background: #E9ECF0;">
+
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 12px; background: #16191D; color: #fff;">
+    <strong style="font-size: 14px;">OpenRocket</strong>
+    <span class="num" style="font-size: 12px; color: #B9C0CB;">hornet-l2.ork</span>
+    <span style="font-size: 12px; color: #B9C0CB;">/ Motor mount 38 mm / config J350W-14</span>
+    <span style="flex: 1;"></span>
+    <span style="font-size: 12px; color: #B9C0CB;">Docked panel, not a modal: the design stays live behind it</span>
+    <a href="Main.html" style="color: #fff; font-size: 12.5px; border: 1px solid #3A414B; border-radius: 6px; padding: 5px 10px; text-decoration: none;">Close picker</a>
+  </header>
+
+  <div style="flex: 1; display: flex; flex-wrap: wrap; gap: 1px; background: #D3D8DF;">
+
+    <!-- Constraints -->
+    <aside aria-label="Fit and flight constraints" style="flex: 1 0 250px; max-width: 280px; background: #fff; padding: 12px; display: flex; flex-direction: column; gap: 14px;">
+      <section style="display: flex; flex-direction: column; gap: 4px;">
+        <span class="lbl">Fits this mount</span>
+        <div class="cr"><span>Diameter</span><span class="num" style="text-align: right;">38 mm</span></div>
+        <div class="cr"><label for="oh">Max overhang</label><input id="oh" class="inp" value="40 mm"></div>
+        <div class="cr"><span>Mount length</span><span class="num" style="text-align: right;">305 mm</span></div>
+        <p style="margin: 2px 0 0; font-size: 11.5px; color: #59606C; line-height: 1.4;">Read from the inner tube. No separate "motor mount" checkbox to find first: any inner tube you drop a motor on becomes one.</p>
+      </section>
+      <section style="display: flex; flex-direction: column; gap: 4px;">
+        <span class="lbl">Must also fly safely</span>
+        <div class="cr"><label for="re">Rail exit at least</label><input id="re" class="inp" value="15.0 m/s"></div>
+        <div class="cr"><label for="st">Stability at least</label><input id="st" class="inp" value="1.5 cal"></div>
+        <div class="cr"><label for="mm">Max Mach</label><input id="mm" class="inp" value="1.00"></div>
+        <div class="cr"><label for="wv">Waiver ceiling</label><input id="wv" class="inp" value="3,048 m"></div>
+      </section>
+      <section style="display: flex; flex-direction: column; gap: 6px;">
+        <span class="lbl">Catalogue</span>
+        <div style="display: flex; flex-wrap: wrap; gap: 4px;">
+          <button type="button" class="seg" style="border-radius: 4px;">H</button>
+          <button type="button" class="seg on" style="border-radius: 4px;">I</button>
+          <button type="button" class="seg on" style="border-radius: 4px;">J</button>
+          <button type="button" class="seg" style="border-radius: 4px;">K</button>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 4px;">
+          <button type="button" class="seg on" style="border-radius: 4px;">AeroTech</button>
+          <button type="button" class="seg on" style="border-radius: 4px;">Cesaroni</button>
+          <button type="button" class="seg on" style="border-radius: 4px;">Loki</button>
+        </div>
+        <span class="num" style="font-size: 11px; color: #59606C;">ThrustCurve database, updated 28 Nov 2026</span>
+      </section>
+      <section style="display: flex; flex-direction: column; gap: 4px; border-top: 1px solid #E1E4E9; padding-top: 10px;">
+        <span class="lbl">Hidden by these rules: 31</span>
+        <div class="cr"><span>Longer than mount + 40 mm</span><span class="num" style="text-align: right;">12</span></div>
+        <div class="cr"><span>Outside I to J</span><span class="num" style="text-align: right;">9</span></div>
+        <div class="cr"><span>Rail exit under 15 m/s</span><span class="num" style="text-align: right;">7</span></div>
+        <div class="cr"><span>Over waiver ceiling</span><span class="num" style="text-align: right;">3</span></div>
+        <button type="button" class="seg" style="border-radius: 4px; align-self: flex-start; margin-top: 4px;">Show them greyed out</button>
+      </section>
+    </aside>
+
+    <!-- Candidates -->
+    <main style="flex: 999 1 560px; min-width: 0; background: #fff; display: flex; flex-direction: column;">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid #E1E4E9;">
+        <span class="lbl">Candidates, each flown on this rocket</span>
+        <span class="num" style="font-size: 11px; color: #59606C;">5 shown / 36 simulated in 1.4 s</span>
+        <span style="flex: 1;"></span>
+        <input type="text" placeholder="Search designation" aria-label="Search designation" style="border: 1px solid #CDD2D9; border-radius: 4px; padding: 4px 8px; font: 12px Inter, sans-serif; width: 170px;">
+      </div>
+      <div style="overflow-x: auto;">
+        <table class="mt" style="width: 100%; border-collapse: collapse; font-size: 12.5px;">
+          <thead>
+            <tr>
+              <th scope="col" class="lbl">Motor</th><th scope="col" class="lbl">Total Ns</th><th scope="col" class="lbl">Avg N</th><th scope="col" class="lbl">Burn s</th><th scope="col" class="lbl">Fit</th>
+              <th scope="col" class="lbl" style="border-left: 1px solid #D8DCE2;">Rail exit</th><th scope="col" class="lbl">Apogee ▼</th><th scope="col" class="lbl">Max Mach</th><th scope="col" class="lbl">Min stab</th><th scope="col" class="lbl">Opt. delay</th>
+            </tr>
+          </thead>
+          <tbody class="num">
+            <tr style="color: #59606C;"><td style="font-family: Inter, sans-serif; color: #8A5300;"><b>J570W</b> AeroTech</td><td>930</td><td>570</td><td>1.6</td><td style="color: #8A5300;">+117 mm</td><td style="border-left: 1px solid #D8DCE2;">28.2</td><td>2,546</td><td style="color: #8A5300;">1.08</td><td>2.04</td><td>18.5</td></tr>
+            <tr style="background: #E8F0FC; outline: 2px solid #1D5FC7; outline-offset: -2px;"><td style="font-family: Inter, sans-serif;"><b>J415W</b> AeroTech <span style="font-size: 10.5px; color: #1D5FC7;">previewing</span></td><td>773</td><td>415</td><td>1.8</td><td>+32 mm</td><td style="border-left: 1px solid #D8DCE2;">25.0</td><td><b>2,290</b></td><td>0.94</td><td>2.15</td><td>17.6</td></tr>
+            <tr><td style="font-family: Inter, sans-serif;"><b>J350W</b> AeroTech <span style="font-size: 10.5px; color: #59606C;">current</span></td><td>722</td><td>350</td><td>2.0</td><td>+32 mm</td><td style="border-left: 1px solid #D8DCE2;">22.9</td><td>2,192</td><td>0.88</td><td>2.20</td><td>17.2</td></tr>
+            <tr><td style="font-family: Inter, sans-serif;"><b>I435T</b> AeroTech</td><td>520</td><td>435</td><td>1.2</td><td style="color: #1B7444;">fits</td><td style="border-left: 1px solid #D8DCE2;">25.9</td><td>1,601</td><td>0.71</td><td>2.31</td><td>15.4</td></tr>
+            <tr><td style="font-family: Inter, sans-serif;"><b>I284W</b> AeroTech</td><td>485</td><td>284</td><td>1.7</td><td style="color: #1B7444;">fits</td><td style="border-left: 1px solid #D8DCE2;">20.7</td><td>1,478</td><td>0.64</td><td>2.33</td><td>14.7</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="margin: 0; padding: 8px 12px; font-size: 11.5px; color: #59606C; border-bottom: 1px solid #E1E4E9;">Left of the divider is the catalogue. Right of it is what that motor does on <b>this</b> rocket, from a full simulation with the current launch site. Amber cells break one of your rules but are kept visible because they are close.</p>
+
+      <div style="display: flex; flex-wrap: wrap; gap: 1px; background: #E1E4E9; flex: 1;">
+        <section style="flex: 1 1 380px; background: #fff; padding: 10px 12px; min-width: 0;">
+          <div style="display: flex; justify-content: space-between; align-items: baseline;"><span class="lbl">Trade space</span><span class="num" style="font-size: 11px; color: #59606C;">x apogee m / y rail exit m/s</span></div>
+          <svg viewBox="0 0 500 215" style="width: 100%; height: auto; display: block;" role="img" aria-label="Scatter of the five candidate motors by apogee and rail exit speed, with the 15 meter per second minimum line">
+            <rect x="50" y="179.4" width="420" height="10.6" fill="#FDECEA"/>
+            <line x1="50" y1="179.4" x2="470" y2="179.4" stroke="#B42318" stroke-dasharray="4 3"/>
+            <text x="466" y="175" font-family="Inter, sans-serif" font-size="10" fill="#B42318" text-anchor="end">rail exit 15 m/s minimum</text>
+            <g stroke="#EEF0F3"><line x1="50" y1="20" x2="470" y2="20"/><line x1="50" y1="83.8" x2="470" y2="83.8"/><line x1="50" y1="147.5" x2="470" y2="147.5"/><line x1="50" y1="190" x2="470" y2="190" stroke="#C9CED6"/><line x1="50" y1="20" x2="50" y2="190" stroke="#C9CED6"/></g>
+            <g font-family="IBM Plex Mono, monospace" font-size="10" fill="#59606C"><text x="44" y="23" text-anchor="end">30</text><text x="44" y="87" text-anchor="end">24</text><text x="44" y="151" text-anchor="end">18</text><text x="50" y="205">1400</text><text x="211" y="205" text-anchor="middle">1900</text><text x="373" y="205" text-anchor="middle">2400</text><text x="470" y="205" text-anchor="end">2700</text></g>
+            <g font-family="IBM Plex Mono, monospace" font-size="11">
+              <circle cx="75.2" cy="118.8" r="5" fill="#16191D"/><text x="83" y="122">I284W</text>
+              <circle cx="114.9" cy="63.6" r="5" fill="#16191D"/><text x="123" y="67">I435T</text>
+              <circle cx="306" cy="95.4" r="5" fill="#fff" stroke="#16191D" stroke-width="2"/><text x="314" y="111">J350W current</text>
+              <circle cx="337.5" cy="73.1" r="7" fill="#1D5FC7"/><text x="346" y="70" fill="#1D5FC7">J415W</text>
+              <path d="M420,32 l6,10 h-12 z" fill="#C48A2C"/><text x="412" y="30" fill="#8A5300" text-anchor="end">J570W, M 1.08</text>
+              <line x1="306" y1="95.4" x2="337.5" y2="73.1" stroke="#1D5FC7" stroke-dasharray="3 3"/>
+            </g>
+          </svg>
+        </section>
+        <section style="flex: 1 1 340px; background: #fff; padding: 10px 12px; min-width: 0;">
+          <div style="display: flex; justify-content: space-between; align-items: baseline;"><span class="lbl">Thrust curve vs. current</span><span class="num" style="font-size: 11px; color: #59606C;">N over s</span></div>
+          <svg viewBox="0 0 600 200" style="width: 100%; height: auto; display: block;" role="img" aria-label="Thrust curves of J415W and J350W">
+            <g stroke="#EEF0F3"><line x1="40" y1="10" x2="560" y2="10"/><line x1="40" y1="63" x2="560" y2="63"/><line x1="40" y1="117" x2="560" y2="117"/><line x1="40" y1="170" x2="560" y2="170" stroke="#C9CED6"/></g>
+            <g font-family="IBM Plex Mono, monospace" font-size="11" fill="#59606C"><text x="34" y="14" text-anchor="end">600</text><text x="34" y="67" text-anchor="end">400</text><text x="34" y="121" text-anchor="end">200</text><text x="40" y="188">0</text><text x="257" y="188" text-anchor="middle">1.0</text><text x="473" y="188" text-anchor="middle">2.0 s</text></g>
+            <polyline fill="none" stroke="#16191D" stroke-width="2" points="40,170 51,98 62,56 72,56 83,57 94,58 105,59 116,59 127,60 138,61 148,62 159,62 170,63 181,64 192,65 202,65 213,66 224,67 235,68 246,68 257,69 268,70 278,71 289,71 300,72 311,73 322,74 332,74 343,75 354,76 365,76 376,77 387,78 398,79 408,79 419,80 430,81 441,82 452,100 463,129 473,158 484,170 560,170"/>
+            <polyline fill="none" stroke="#1D5FC7" stroke-width="2.4" points="40,170 51,83 62,32 72,33 83,34 94,35 105,36 116,37 127,38 138,39 148,40 159,41 170,42 181,43 192,44 202,45 213,46 224,47 235,48 246,49 257,50 268,51 278,52 289,53 300,54 311,55 322,56 332,57 343,58 354,59 365,60 376,61 387,62 398,63 408,99 419,134 430,170 560,170"/>
+            <g font-family="IBM Plex Mono, monospace" font-size="11"><text x="300" y="46" fill="#1D5FC7">J415W 773 Ns</text><text x="300" y="92" fill="#16191D">J350W 722 Ns</text></g>
+          </svg>
+        </section>
+      </div>
+    </main>
+
+    <!-- Apply -->
+    <aside aria-label="Apply motor" style="flex: 1 0 300px; max-width: 330px; background: #fff; display: flex; flex-direction: column;">
+      <div style="padding: 12px; display: flex; flex-direction: column; gap: 4px; border-bottom: 1px solid #E1E4E9;">
+        <span class="lbl">Previewing</span>
+        <span style="font-size: 18px; font-weight: 700;">AeroTech J415W</span>
+        <span class="num" style="font-size: 12px; color: #59606C;">38/720 case / 773 Ns / 337 mm / 680 g loaded</span>
+      </div>
+      <div style="padding: 10px 12px; border-bottom: 1px solid #E1E4E9;">
+        <span class="lbl">Change vs. J350W on this rocket</span>
+        <div style="display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 4px 10px; margin-top: 8px; font-size: 12.5px;">
+          <span>Apogee</span><span class="num">2,290 m</span><span class="num" style="color: #1B7444;">+98</span>
+          <span>Rail exit</span><span class="num">25.0 m/s</span><span class="num" style="color: #1B7444;">+2.1</span>
+          <span>Max Mach</span><span class="num">0.94</span><span class="num" style="color: #8A5300;">+0.06</span>
+          <span>Peak accel</span><span class="num">22.1 G</span><span class="num">+3.6</span>
+          <span>Stability at rail</span><span class="num">2.15 cal</span><span class="num">−0.05</span>
+          <span>Loaded mass</span><span class="num">2,300 g</span><span class="num">+39</span>
+          <span>Drift, 4 m/s</span><span class="num">660 m</span><span class="num">+28</span>
+        </div>
+      </div>
+      <div style="padding: 10px 12px; border-bottom: 1px solid #E1E4E9; display: flex; flex-direction: column; gap: 8px;">
+        <span class="lbl">Ejection delay</span>
+        <div role="group" aria-label="Delay" style="display: flex;">
+          <button type="button" class="seg" style="border-radius: 4px 0 0 4px;">6 s</button>
+          <button type="button" class="seg" style="border-left: 0;">10 s</button>
+          <button type="button" class="seg on" style="border-left: 0; border-radius: 0 4px 4px 0;">14 s</button>
+        </div>
+        <svg viewBox="0 0 300 30" style="width: 100%; height: 30px;" role="img" aria-label="Delay options against the optimum of 17.6 seconds">
+          <line x1="10" y1="14" x2="290" y2="14" stroke="#C9CED6" stroke-width="2"/>
+          <circle cx="102" cy="14" r="4" fill="#8A929E"/><circle cx="163" cy="14" r="4" fill="#8A929E"/><circle cx="224" cy="14" r="6" fill="#16191D"/>
+          <line x1="279" y1="4" x2="279" y2="24" stroke="#1B7444" stroke-width="2"/>
+          <g font-family="IBM Plex Mono, monospace" font-size="9" fill="#59606C"><text x="102" y="29" text-anchor="middle">6</text><text x="163" y="29" text-anchor="middle">10</text><text x="224" y="29" text-anchor="middle">14</text><text x="279" y="29" text-anchor="middle" fill="#1B7444">17.6 opt</text></g>
+        </svg>
+        <p style="margin: 0; font-size: 11.5px; line-height: 1.45; color: #8A5300; background: #FFF3DC; padding: 6px 8px; border-radius: 4px;">Longest delay fires 3.6 s before apogee. Fine as a backup because the altimeter deploys the drogue at apogee in this configuration.</p>
+      </div>
+      <div style="padding: 12px; display: flex; flex-direction: column; gap: 8px; margin-top: auto;">
+        <button type="button" style="border: 0; background: #1D5FC7; color: #fff; border-radius: 6px; padding: 10px; font: 600 13px Inter, sans-serif; cursor: pointer;">Use in J350W-14 (becomes J415W-14)</button>
+        <button type="button" style="border: 1px solid #CDD2D9; background: #fff; color: #16191D; border-radius: 6px; padding: 10px; font: 600 13px Inter, sans-serif; cursor: pointer;">Add as new configuration</button>
+        <button type="button" style="border: 1px solid #CDD2D9; background: #fff; color: #16191D; border-radius: 6px; padding: 10px; font: 500 13px Inter, sans-serif; cursor: pointer;">Pin to flight plots for comparison</button>
+      </div>
+    </aside>
+  </div>
+</div>
+</x-dc>
+
+</body>
+</html>
