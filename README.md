@@ -1,259 +1,118 @@
-![OpenRocket banner](.github/banner.png)
+# BetterOpenRocket
 
-![Build Status](https://github.com/openrocket/openrocket/actions/workflows/build.yml/badge.svg)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
-![GitHub release](https://img.shields.io/github/v/release/openrocket/openrocket)
-![Downloads latest](https://img.shields.io/github/downloads-pre/openrocket/openrocket/latest/total)
-[![Read the Docs](https://readthedocs.org/projects/openrocket/badge/?version=latest)](https://openrocket.readthedocs.io/en/latest/)
-[![snap release](https://snapcraft.io/openrocket/badge.svg)](https://snapcraft.io/openrocket)
-![Chocolatey release](https://img.shields.io/chocolatey/v/openrocket)
-[![Maven Central](https://maven-badges.sml.io/sonatype-central/info.openrocket/core/badge.svg)](https://maven-badges.sml.io/sonatype-central/info.openrocket/core/)
-[![Crowdin](https://badges.crowdin.net/openrocket/localized.svg)](https://crowdin.com/project/openrocket)
-[![Join our Discord server!](https://img.shields.io/discord/1073297014814691328?logo=discord)](https://discord.gg/qD2G5v2FAw)
+[![Download](https://img.shields.io/badge/download-latest%20build-1d5fc7)](https://github.com/jwakey/BetterOpenRocket/releases)
+[![Built on OpenRocket](https://img.shields.io/badge/built%20on-OpenRocket-16191d)](https://github.com/openrocket/openrocket)
 
-OpenRocket is a free, fully featured model rocket simulator that allows you to design and simulate your rockets before actually building and flying them.
+**OpenRocket, redesigned around one question: what does this change do to the flight?**
 
-![Four designs rendered in OpenRocket: Atemis, Vortikon, a parallel-booster rocket, and a tube-fin rocket](docs/source/img/showcase/rocket-gallery.jpg)
+BetterOpenRocket is a redesigned desktop interface for [OpenRocket](https://github.com/openrocket/openrocket), the free model rocket simulator. The simulator, the physics and the `.ork` files are the same. The window around them is new. Every edit re-flies the rocket, every number tells you whether it is safe, and the tools you used to dig for in dialogs sit in four workspaces: **Design**, **Flight**, **Configurations** and **Site and dispersion**.
 
-Explore scale models, detailed decals, pods, staging, and unusual fin shapes. [Browse the gallery](docs/source/introduction/gallery.rst) or [watch Vortikon rotate](docs/source/_static/media/vortikon-rotation.mp4).
+![The Design workspace: parts outline, rocket drawing, docked inspector and live flight results](.github/screenshots/design.png)
 
---------
-
-## 💾 Installers
-
-You can find the OpenRocket installers [here](https://openrocket.info/downloads.html).
-
-Release notes are available on each [release's page](https://github.com/openrocket/openrocket/releases) or on [our website](https://openrocket.info/release_notes.html).
-
-## 🛠️ Design, Visualize, and Analyze
-
-1. **Design** your rockets using a rich selection of built-in components:
-   ![Three-stage rocket - 2D](.github/OpenRocket_home_2D.png)
-
-2. **Visualize** your masterpiece in 3D:
-   ![Three-stage rocket - 3D Finished view](.github/OpenRocket_home_3D.png)
-
-3. **Plot & Analyze** your simulation results for precision and improvements:
-   ![Three-stage rocket - sustainer altitude and vertical velocity during ascent](.github/OpenRocket_sim.png)
-
-### Choose your theme
-
-![The same three-stage rocket shown in OpenRocket's Light, Dark, and Dark High Contrast themes](docs/source/img/showcase/themes.gif)
-
-## 🌟 Features
-
-- **Six-degree-of-freedom flight simulation**
-- **Automatic design optimization**
-- **Realtime simulated altitude, velocity, and acceleration display**
-- **Staging and clustering support**
-- **Export to other simulation programs (RockSim, RASAero II)**
-- **Export component(s) to OBJ file for 3D printing or SVG for laser cutting**
-- **Cross-platform (Java-based)**
-
-... plus many more
-
-📖 Read more on [our website](https://openrocket.info/).
-
-OpenRocket does not collect telemetry or upload rocket designs. It makes network requests for user-facing functions such as checking for application and motor-database updates, opening online resources, and submitting a bug report when requested by the user. Internet access can be disabled in the application preferences.
-
-## 📖 Documentation
-
-You can find our documentation on [ReadTheDocs](https://openrocket.readthedocs.io/en/latest/).
-
-## 🚀 Getting started
-
-**Check out [our documentation](https://openrocket.readthedocs.io/en/latest/setup/getting_started.html) for a detailled guide on how to get started.**
-
-The easiest way to get familiar with OpenRocket is to open one of our in-program example designs:
-
-<img src=".github/getting-started.png" alt="OpenRocket workspace with File → Open example expanded" width="800">
-
-Dive into the essentials: adjust component dimensions, plot a simulation, swap out motors, and more. Explore the impact of your changes and, most importantly, enjoy the process! 😊
+> This is an independent project and not an official OpenRocket release. Your existing `.ork` files open unchanged, and saved files stay in the OpenRocket format.
 
 ---
 
-## 📐 OpenRocket-related Projects & Tools
-*Note: If you have an OpenRocket-related project you would like included in the list, you can file a new issue for it.*
+## Download and run
 
-### Core Projects
-| Project                                                                               | Type             | Description                                                    |
-|---------------------------------------------------------------------------------------|------------------|----------------------------------------------------------------|
-| [openrocket/openrocket](https://github.com/openrocket/openrocket)                     | Core project     | Main simulator (Java)                                          |
-| [openrocket/openrocket.github.io](https://github.com/openrocket/openrocket.github.io) | Website source   | Website content (Jekyll)                                       |
-| [openrocket/openrocket-database](https://github.com/openrocket/openrocket-database)   | Data enhancement | Expanded parts catalog (originally [dbcook/openrocket-database](https://github.com/dbcook/openrocket-database)) |
+1. Get `BetterOpenRocket-ui-overhaul.jar` from the [releases page](https://github.com/jwakey/BetterOpenRocket/releases).
+2. Install Java 17 or newer if you do not have it.
+3. Run it:
 
-### Integration & Scripting
-| Project                                                                                 | Type                       | Description                                                                         |
-|-----------------------------------------------------------------------------------------|----------------------------|-------------------------------------------------------------------------------------|
-| [openrocket/orhelper](https://github.com/openrocket/orhelper)                           | Integration (Python)       | Python scripting/module for OpenRocket (via JPype) (forked from [SilentSys/orhelper](https://github.com/SilentSys/orhelper)) |
-| [RocketPy-Team/RocketSerializer](https://github.com/RocketPy-Team/RocketSerializer)     | Integration (Python)       | Convert `.ork` files to RocketPy-compatible formats                                 |
-| [SpaceTeam/ortools](https://github.com/SpaceTeam/ortools)                               | Integration Tools (Python) | Scripts like 6DOF landing scatter visualization                                     |
-| [schrum2/OpenRocketQD](https://github.com/schrum2/OpenRocketQD)                         | Optimization tool (Python) | Quality Diversity optimization for rocket designs                                   |
-| [waterloo-rocketry/or-monte-carlo](https://github.com/waterloo-rocketry/or-monte-carlo) | Simulation tool (Java)     | Monte Carlo simulation wrapper for OpenRocket                                       |
+   ```
+   java -jar BetterOpenRocket-ui-overhaul.jar
+   ```
 
-### Engine & Aerodynamics Extensions
-| Project                                                              | Type                     | Description                            |
-|----------------------------------------------------------------------|--------------------------|----------------------------------------|
-| [SpaceTeam/ORLEG](https://github.com/SpaceTeam/ORLEG)                | Engine modeling (Python) | Liquid-engine generator for OpenRocket |
-| [WPI-HPRC/ORBrake](https://github.com/WPI-HPRC/ORBrake) *(archived)* | Plugin (Java)            | Active drag control (air-brakes)       |
-
-### Wind & Atmospheric Data
-| Project                                    | Type                     | Description                                                                          |
-|--------------------------------------------|--------------------------|--------------------------------------------------------------------------------------|
-| [ORWind](https://gpsdriftcast.com/orwind/) | Atmospheric data utility | Fetches/imports multi-level wind data for OpenRocket                                 |
-| [Aloft](https://aloft.onrender.com/)       | Weather data utility     | Retrieves weather/atmospheric profiles (winds, temp, pressure) for flight simulation |
-
-### Design & CAD Integration
-| Project                                                               | Type          | Description                                                                   |
-|-----------------------------------------------------------------------|---------------|-------------------------------------------------------------------------------|
-| [FreeCAD Rocket Workbench](https://github.com/davesrocketshop/Rocket) | CAD workbench | A rocket design workbench for FreeCAD that can import OpenRocket `.ork` files |
-
-### Example Designs / Showcase
-| Project                                                                           | Type            | Description             |
-|-----------------------------------------------------------------------------------|-----------------|-------------------------|
-| [TrinetraOne-OpenRocket](https://github.com/ChinmayBhattt/TrinetraOne-OpenRocket) | Example designs | Showcase rocket project |
+Prefer the old window? Turn off **Preferences > General > Main window with a workspace header** and open a new design window. The docked inspector, the flight results strip, the contribution strips and the docked motor picker each have their own switch in the preferences too.
 
 ---
 
-## 💪 Contribute
+## What is new
 
-Help us soar higher! Whether it's implementing features, writing documentation, or creating design examples, every contribution matters. Interested? Check out [how to get involved](https://openrocket.info/contribute.html) and the [practicalities of contributing](CONTRIBUTING.md).
+### Design: see the flight while you build
 
-### ✨ Contributors
-- [Sampo Niskanen](https://github.com/plaa) - Original developer
-- [Doug Pedrick](https://github.com/rodinia814) - RockSim designs, printing
-- [Kevin Ruland](https://github.com/kruland2607) - Android version
-- [Bill Kuker](https://github.com/bkuker) - 3D visualization
-- [Richard Graham](https://github.com/rdgraham) - Geodetic computations
-- Jason Blood - Freeform fin set import
-- [Boris du Reau](https://github.com/bdureau) - Internationalization
-- [Daniel Williams](https://github.com/teyrana) - Pod support, maintainer
-- [Joe Pfeiffer](https://github.com/JoePfeiffer) - Maintainer
-- [Billy Olsen](https://github.com/wolsen) - Maintainer
-- [Sibo Van Gool](https://github.com/SiboVG) - RASAero file format, 3D OBJ export, dark theme, LWJGL 3D engine, maintainer
-- [Neil Weinstock](https://github.com/neilweinstock) - Tester, icons, forum support
-- [H. Craig Miller](https://github.com/hcraigmiller) - Tester
+- **Live flight results under the drawing.** Apogee, stability, rail exit speed, max speed, ejection delay and landing speed are re-simulated after every edit, with the change since your last edit and a check against your own limits.
+- **Edit in place.** The selected part's settings sit in a panel beside the drawing. Changes apply as you type, and Ctrl+Z undoes them. No OK and Cancel dialogs.
+- **Drag to resize.** Grab a handle on the selected fins, tube or transition in the drawing and pull it to a new size.
+- **Know what each part does.** Mass, normal force and drag contribution strips show where each part pulls the CG and CP. The inspector shows what one more millimetre of a dimension does to the flight.
+- **An outline with stations and masses** for every part, and guidance on what can go inside what.
 
-You can view the full list of contributors [here](https://github.com/openrocket/openrocket/graphs/contributors).
+### Command bar: Ctrl+K for everything
 
-Windows code signing provided by [SignPath.io](https://about.signpath.io/).
+![The command bar searching for fins with a nose cone selected](.github/screenshots/command.png)
 
-### 🌍Translators
-- Tripoli France
-- Tripoli Spain
-- Stefan Lobas / ERIG
-- Mauro Biasutti
-- Sky Dart Team / Ruslan V. Uss
-- Vladimir Beran
-- Polish Rocketry Society / Łukasz & Alex Kazanski
-- Sibo Van Gool
-- Mohamed Amin Elkebsi
-- Oleksandr Hladin
-- taotieren Simplified Chinese
-- Yüksel Dağhan Güven
+Type to insert a part, find a component or run any menu command. When a part cannot go where you asked, the bar says why and offers the place it can go.
 
-Crowdin translators:
+### Flight: every plot on one time axis
 
-<!-- CROWDIN-CONTRIBUTORS-START -->
-<table>
-  <tbody>
-    <tr>
-      <td align="center" valign="top">
-        <a href="https://crowdin.com/profile/sibo.vangool"><img alt="logo" style="width: 64px" src="https://crowdin-static.cf-downloads.crowdin.com/avatar/13388561/medium/a0b098faad64d4bda30be68206e5a4a8_default.png" />
-          <br />
-          <sub><b>Sibo Van Gool</b></sub>
-          <br />
-          <sub><b>(sibo.vangool)</b></sub></a>
-        <br />
-        <sub><b>184607 words</b></sub>
-        <br /><sub><b><code title="Arabic">ar</code></b>, <b><code title="Chinese Simplified">zh-CN</code></b>, <b><code title="Czech">cs</code></b>, <b><code title="Dutch">nl</code></b>, <b><code title="French">fr</code></b>, <b><code title="Italian">it</code></b>, <b><code title="Japanese">ja</code></b>, <b><code title="Polish">pl</code></b>, <b><code title="Portuguese">pt-PT</code></b>, <b><code title="Russian">ru</code></b>, <b><code title="Spanish">es-ES</code></b>, <b><code title="Turkish">tr</code></b>, <b><code title="Ukrainian">uk</code></b></sub>
-      </td>
-      <td align="center" valign="top">
-        <a href="https://crowdin.com/profile/3Dmachine"><img alt="logo" style="width: 64px" src="https://crowdin-static.cf-downloads.crowdin.com/avatar/14111187/medium/fe245408c845d689664e2daace62d768_default.png" />
-          <br />
-          <sub><b>3Dmachine</b></sub></a>
-        <br />
-        <sub><b>29030 words</b></sub>
-        <br /><sub><b><code title="French">fr</code></b>, <b><code title="Spanish">es-ES</code></b></sub>
-      </td>
-      <td align="center" valign="top">
-        <a href="https://crowdin.com/profile/guvendaghan01"><img alt="logo" style="width: 64px" src="https://crowdin-static.cf-downloads.crowdin.com/avatar/17816801/medium/aea8419d4c08c5191c4a1bd5c123ccf9.jpeg" />
-          <br />
-          <sub><b>Yüksel Dağhan Güven</b></sub>
-          <br />
-          <sub><b>(guvendaghan01)</b></sub></a>
-        <br />
-        <sub><b>3355 words</b></sub>
-        <br /><sub><b><code title="Turkish">tr</code></b></sub>
-      </td>
-      <td align="center" valign="top">
-        <a href="https://crowdin.com/profile/Fabosch"><img alt="logo" style="width: 64px" src="https://crowdin-static.cf-downloads.crowdin.com/avatar/17817441/medium/1c11aab50580e920465faba3b24fb172_default.png" />
-          <br />
-          <sub><b>Fabosch</b></sub></a>
-        <br />
-        <sub><b>1752 words</b></sub>
-        <br /><sub><b><code title="Czech">cs</code></b></sub>
-      </td>
-      <td align="center" valign="top">
-        <a href="https://crowdin.com/profile/guneyozsan"><img alt="logo" style="width: 64px" src="https://crowdin-static.cf-downloads.crowdin.com/avatar/17797515/medium/f4204daa851d133bd1e5f7aae165b85c_default.png" />
-          <br />
-          <sub><b>guneyozsan</b></sub></a>
-        <br />
-        <sub><b>908 words</b></sub>
-        <br /><sub><b><code title="Turkish">tr</code></b></sub>
-      </td>
-      <td align="center" valign="top">
-        <a href="https://crowdin.com/profile/bektasYagiz"><img alt="logo" style="width: 64px" src="https://crowdin-static.cf-downloads.crowdin.com/avatar/18005247/medium/f7c4cc9c267876be3168013e2fb33311.png" />
-          <br />
-          <sub><b>Yağız Bektaş</b></sub>
-          <br />
-          <sub><b>(bektasYagiz)</b></sub></a>
-        <br />
-        <sub><b>660 words</b></sub>
-        <br /><sub><b><code title="Turkish">tr</code></b></sub>
-      </td>
-      <td align="center" valign="top">
-        <a href="https://crowdin.com/profile/UncleRus"><img alt="logo" style="width: 64px" src="https://crowdin-static.cf-downloads.crowdin.com/avatar/17954335/medium/a3012ef8dd6dc67ba339055d78166fec.jpeg" />
-          <br />
-          <sub><b>Ruslan V. Uss</b></sub>
-          <br />
-          <sub><b>(UncleRus)</b></sub></a>
-        <br />
-        <sub><b>159 words</b></sub>
-        <br /><sub><b><code title="Russian">ru</code></b></sub>
-      </td>
-    </tr>
-    <tr>
-      <td align="center" valign="top">
-        <a href="https://crowdin.com/profile/hakucin"><img alt="logo" style="width: 64px" src="https://crowdin-static.cf-downloads.crowdin.com/avatar/17681278/medium/86142d38b4b112b5280a97ac36d31726.png" />
-          <br />
-          <sub><b>Hello.1234a</b></sub>
-          <br />
-          <sub><b>(hakucin)</b></sub></a>
-        <br />
-        <sub><b>136 words</b></sub>
-        <br /><sub><b><code title="Japanese">ja</code></b></sub>
-      </td>
-    </tr>
-  </tbody>
-</table><a href="https://crowdin.com/project/openrocket" target="_blank">Translate in Crowdin 🚀</a>
-<!-- CROWDIN-CONTRIBUTORS-END -->
+![The Flight workspace: linked plots, event table and the state at the scrub line](.github/screenshots/flight.png)
 
-Want to help us translate OpenRocket into your language? Join our [Crowdin project](https://crowdin.com/project/openrocket) and contribute!
+- Stacked plots share one time axis. Scrub with the mouse or step from event to event, and read every variable at that moment.
+- Pin several runs to compare them on the same plots, and freeze a snapshot before you change the design.
+- Presets for ascent, whole flight, stability, drag and roll. Drag any variable onto a plot to add it.
+- **Watch in 3D** plays the flight back along its trajectory, with camera keyframes and three render styles.
 
-## 📜 License
+### Configurations: every motor and recovery setup at once
 
-OpenRocket is proudly open-source under the [GNU GPL](https://www.gnu.org/licenses/gpl-3.0.en.html) license. Feel free to use, study, and extend.
+![The Configurations workspace: one row per flight configuration with live results](.github/screenshots/configurations.png)
+
+- One row per configuration with its motors, recovery events, launch site and live results, checked against your limits.
+- **Flight card for RSO** prints what the range safety officer needs. Export everything to CSV.
+- Results re-run when the design changes.
+
+### Motor picker: fly every candidate on your rocket
+
+![The motor picker: candidates flown on this rocket, trade space and thrust curves](.github/screenshots/picker.png)
+
+Click a motor cell and the picker opens in place. It finds the motors that fit the mount, then **flies the closest ones on your rocket** at that configuration's launch site. You compare candidates by real apogee, rail exit speed, max Mach and stability, not just total impulse.
+
+- Motors that break your limits are hidden and counted by rule, or shown greyed out.
+- A trade-space chart of apogee against rail exit speed, and the thrust curve against your current motor.
+- The change against your current motor, and how each ejection delay lines up with the best delay.
+- Use the motor in this configuration, add it as a new configuration, or pin its flight to the plots.
+
+### Site and dispersion: where will it land?
+
+![The Site and dispersion workspace: launch site settings and a Monte Carlo landing map](.github/screenshots/site.png)
+
+- Pad, wind by altitude and atmosphere in one place, shared by every configuration that uses the site.
+- **Monte Carlo landing dispersion** with 1, 2 and 3 sigma ellipses, the mean landing point, the wind and range rings.
+- Draw your field boundary and see what share of landings stay inside it.
+- Apogee spread, percentiles for apogee, Mach, speed and landing distance, and an export of every run.
 
 ---
- 
-⭐ Please give us a star if you find OpenRocket useful, and spread the word! ⭐
 
+## Build from source
 
-<a href="https://www.star-history.com/?type=date&repos=openrocket%2Fopenrocket">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=openrocket/openrocket&type=date&theme=dark&legend=top-left&sealed_token=Xvp0vEb6V9yLkglq3jkuXlS2HrHEZNXPciDDurMMBxf9V1CQcOyj3P_H3cC2V4AUaNfPDtM7rLnrfOQUTafyuwDf3wNDjFZZejgJqNBuF32odh7xByn8qY2XQHN8S0BhsP6mZtMIBsrjP3DcvW3mNtOIoqX0Enj2-YRNlEh468Y0TUPJSSCdBqLGW6TT" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=openrocket/openrocket&type=date&legend=top-left&sealed_token=Xvp0vEb6V9yLkglq3jkuXlS2HrHEZNXPciDDurMMBxf9V1CQcOyj3P_H3cC2V4AUaNfPDtM7rLnrfOQUTafyuwDf3wNDjFZZejgJqNBuF32odh7xByn8qY2XQHN8S0BhsP6mZtMIBsrjP3DcvW3mNtOIoqX0Enj2-YRNlEh468Y0TUPJSSCdBqLGW6TT" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=openrocket/openrocket&type=date&legend=top-left&sealed_token=Xvp0vEb6V9yLkglq3jkuXlS2HrHEZNXPciDDurMMBxf9V1CQcOyj3P_H3cC2V4AUaNfPDtM7rLnrfOQUTafyuwDf3wNDjFZZejgJqNBuF32odh7xByn8qY2XQHN8S0BhsP6mZtMIBsrjP3DcvW3mNtOIoqX0Enj2-YRNlEh468Y0TUPJSSCdBqLGW6TT" />
- </picture>
-</a>
+```
+git clone https://github.com/jwakey/BetterOpenRocket.git
+cd BetterOpenRocket
+gradlew run
+```
+
+Use `./gradlew` on macOS and Linux. The overhaul lives on the `ui-overhaul` branch, which is the default.
+
+Run the tests with `gradlew core:test` and then `gradlew swing:test` (one after the other, not `gradlew test`). Add `-Dopenrocket.test.excludeLiveOpenGl=true` to skip the tests that need OpenGL.
+
+## Status
+
+The redesign is a work in progress. It has been checked on Windows. Linux and macOS should work but have not been tested. Known gaps against the design mockups, such as weather forecasts on the Site workspace and per-part actions in the command bar, are listed in [`artwork/ui-overhaul/PROGRESS.md`](artwork/ui-overhaul/PROGRESS.md). The design brief and the mockups are in [`artwork/ui-overhaul`](artwork/ui-overhaul).
+
+Found a problem? [Open an issue](https://github.com/jwakey/BetterOpenRocket/issues).
+
+---
+
+## Built on OpenRocket
+
+Everything under the hood is [OpenRocket](https://openrocket.info/): the six-degree-of-freedom simulation, the component and motor databases, staging and clustering, RockSim and RASAero export, OBJ and SVG export, the 3D renderer and the translations. Documentation for the simulator itself is on [ReadTheDocs](https://openrocket.readthedocs.io/en/latest/).
+
+OpenRocket was created by [Sampo Niskanen](https://github.com/plaa) and is maintained by the OpenRocket team, including [Sibo Van Gool](https://github.com/SiboVG), [Joe Pfeiffer](https://github.com/JoePfeiffer), [Daniel Williams](https://github.com/teyrana) and [Billy Olsen](https://github.com/wolsen), with many [contributors](https://github.com/openrocket/openrocket/graphs/contributors) and translators. See the [OpenRocket README](https://github.com/openrocket/openrocket#readme) for full credits.
+
+Redesign by [jwakey](https://github.com/jwakey).
+
+Like OpenRocket, BetterOpenRocket does not collect telemetry or upload rocket designs. It only goes online for things you ask for, such as motor database updates, and internet access can be turned off in the preferences.
+
+## License
+
+BetterOpenRocket is free software under the [GNU General Public License v3](LICENSE.TXT), the same license as OpenRocket.
