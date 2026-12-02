@@ -40,7 +40,13 @@ class ConfigurationMatrix extends JPanel {
 	private final BasicFrame frame;
 	private final List<Row> rows = new ArrayList<>();
 	private final MatrixModel model = new MatrixModel();
-	private final JTable table = new JTable(model);
+	private final JTable table = new JTable(model) {
+		@Override public String getToolTipText(java.awt.event.MouseEvent event) {
+			int row = rowAtPoint(event.getPoint());
+			int column = columnAtPoint(event.getPoint());
+			return row < 0 || column < 0 ? null : getValueAt(row, column).toString();
+		}
+	};
 	private final JPanel detail = new JPanel(new BorderLayout());
 	private final JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, new JScrollPane(table), null);
 	private final JButton dispersion = new JButton(trans.get("simpanel.but.landingDispersion"));
@@ -100,7 +106,7 @@ class ConfigurationMatrix extends JPanel {
 		});
 		for (int i = 0; i < HEADERS.length; i++) {
 			var col = table.getColumnModel().getColumn(i);
-			col.setPreferredWidth(Math.max(i < 7 ? 145 : 95,
+			col.setPreferredWidth(Math.max(i < 7 ? 100 : 68,
 					table.getFontMetrics(table.getFont()).stringWidth(col.getHeaderValue().toString()) + 18));
 		}
 		document.addDocumentChangeListener(event -> SwingUtilities.invokeLater(this::scheduleRefresh));
@@ -196,11 +202,11 @@ class ConfigurationMatrix extends JPanel {
 		for (var part : config.getActiveComponents()) {
 			if (part instanceof MotorMount mount && mount.isMotorMount()) {
 				var motor = mount.getMotorConfig(id);
-				motors.add(part.getName() + " (" + motor.toMotorName() + ")");
-				ignition.add(part.getName() + " (" + motor.getIgnitionEvent() + ")");
+				motors.add(motor.toMotorName());
+				ignition.add(motor.getIgnitionEvent().toString());
 			}
 			if (part instanceof RecoveryDevice device) {
-				recovery.add(part.getName() + " (" + device.getDeploymentConfigurations().get(id).getDeployEvent() + ")");
+				recovery.add(device.getDeploymentConfigurations().get(id).getDeployEvent().toString());
 			}
 			if (part instanceof AxialStage stage && stage.getStageNumber() > 0) {
 				stages.add(part.getName() + " (" + stage.getSeparationConfigurations().get(id).getSeparationEvent() + ")");

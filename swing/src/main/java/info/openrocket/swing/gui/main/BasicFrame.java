@@ -58,6 +58,7 @@ import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 import javax.swing.border.BevelBorder;
 import javax.swing.event.ChangeEvent;
+import javax.swing.event.ChangeListener;
 import javax.swing.event.MenuEvent;
 import javax.swing.event.MenuListener;
 import javax.swing.event.PopupMenuEvent;
@@ -307,6 +308,35 @@ private static final Translator trans = Application.getTranslator();
 			this.add(vertical);
 		}
 
+		// Give the matrix its own workspace; restore the design dividers when leaving it.
+		if (flightWorkspace != null) {
+			ChangeListener matrixLayout = new ChangeListener() {
+				private int drawingDivider;
+				private int sideDivider;
+				private final int dividerSize = vertical.getDividerSize();
+
+				@Override
+				public void stateChanged(ChangeEvent event) {
+					boolean showDesign = !isConfigurationMatrixSelected();
+					if (rocketpanel.isVisible() == showDesign) return;
+					if (!showDesign) {
+						drawingDivider = vertical.getDividerLocation();
+						if (inspectorSplit != null) sideDivider = inspectorSplit.getDividerLocation();
+					}
+					rocketpanel.setVisible(showDesign);
+					vertical.setDividerSize(showDesign ? dividerSize : 0);
+					vertical.setDividerLocation(showDesign ? drawingDivider : vertical.getHeight());
+					if (inspectorSplit != null) {
+						componentInspector.setVisible(showDesign);
+						inspectorSplit.setDividerSize(showDesign ? dividerSize : 0);
+						inspectorSplit.setDividerLocation(showDesign ? sideDivider : inspectorSplit.getWidth());
+					}
+				}
+			};
+			tabbedPane.addChangeListener(matrixLayout);
+			flightWorkspace.addChangeListener(matrixLayout);
+		}
+
 		// Populate the popup menu
 		{
 			popupMenu = new JPopupMenu();
@@ -440,7 +470,7 @@ private static final Translator trans = Application.getTranslator();
 		}
 		inspectorSplit.setDividerLocation(inspectorSplit.getWidth() - width - inspectorSplit.getDividerSize());
 		inspectorSplit.addPropertyChangeListener(JSplitPane.DIVIDER_LOCATION_PROPERTY, e -> {
-			if (inspectorSplit.isShowing()) {
+			if (inspectorSplit.isShowing() && inspectorSplit.getRightComponent().isVisible()) {
 				preferences.setComponentInspectorWidth(inspectorSplit.getWidth() - inspectorSplit.getDividerLocation()
 						- inspectorSplit.getDividerSize());
 			}
