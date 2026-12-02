@@ -1,7 +1,7 @@
 # BetterOpenRocket
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![Download](https://img.shields.io/badge/download-latest%20build-1d5fc7)](https://github.com/jwakey/BetterOpenRocket/releases)
+[![Download](https://img.shields.io/badge/download-latest%20build-1d5fc7)](https://github.com/jwakey/BetterOpenRocket/releases/latest)
 [![Built on OpenRocket](https://img.shields.io/badge/built%20on-OpenRocket-16191d)](https://github.com/openrocket/openrocket)
 
 **OpenRocket, but better**
@@ -16,13 +16,15 @@ BetterOpenRocket is a redesigned desktop interface for [OpenRocket](https://gith
 
 ## Download and run
 
-1. Get `BetterOpenRocket-ui-overhaul.jar` from the [releases page](https://github.com/jwakey/BetterOpenRocket/releases).
+1. Download `BetterOpenRocket-<version>.jar` from the [latest release](https://github.com/jwakey/BetterOpenRocket/releases/latest).
 2. Install Java 17 or newer if you do not have it.
-3. Run it:
+3. Run it, using the name of the file you downloaded:
 
    ```
-   java -jar BetterOpenRocket-ui-overhaul.jar
+   java -jar BetterOpenRocket-26.11.1.jar
    ```
+
+**Updates:** every improvement is published as a new numbered release. When one is out, the app tells you at startup and links to its download page. Download the new jar and use it in place of the old one; your preferences and designs carry over.
 
 Prefer the old window? Turn off **Preferences > General > Main window with a workspace header** and open a new design window. The docked inspector, the flight results strip, the contribution strips and the docked motor picker each have their own switch in the preferences too.
 
