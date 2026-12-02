@@ -193,6 +193,11 @@ public class GeneralPreferencesPanel extends PreferencesPanel {
 				e -> preferences.setContributionStripEnabled(contributionStrip.isSelected()));
 		this.add(flightStrip, "spanx, wrap");
 		this.add(contributionStrip, "spanx, wrap");
+		JCheckBox commandBar = new JCheckBox(trans.get("pref.dlg.checkbox.CommandBar"),
+				preferences.isCommandBarEnabled());
+		commandBar.setToolTipText(trans.get("pref.dlg.checkbox.CommandBar.ttip"));
+		commandBar.addItemListener(e -> preferences.setCommandBarEnabled(commandBar.isSelected()));
+		this.add(commandBar, "spanx, wrap");
 
 		// Preference buttons
 		JPanel buttonPanel = new JPanel(new MigLayout("fillx, ins 0"));

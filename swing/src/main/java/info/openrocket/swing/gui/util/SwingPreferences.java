@@ -782,6 +782,18 @@ public class SwingPreferences extends ApplicationPreferences {
 		putBoolean("ContributionStrip", enabled);
 	}
 
+	/**
+	 * Whether new design windows offer the command bar (Ctrl+K) and a short list of the parts that fit the selection,
+	 * instead of the full grid of component add buttons.
+	 */
+	public boolean isCommandBarEnabled() {
+		return getBoolean("CommandBar", true);
+	}
+
+	public void setCommandBarEnabled(boolean enabled) {
+		putBoolean("CommandBar", enabled);
+	}
+
 	//// Flight limits shown in the flight results strip. Zero turns a limit off.
 
 	/** Lowest acceptable speed when leaving the launch guide, in m/s. */
