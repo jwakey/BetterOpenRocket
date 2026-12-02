@@ -292,7 +292,7 @@ class ContributionStrip extends JComponent {
 			html.append(String.format(trans.get("ContributionStrip.ttip.Part"),
 					UnitGroup.UNITS_MASS.toStringUnit(part.mass()),
 					share(part.mass(), data.totalMass),
-					UnitGroup.UNITS_COEFFICIENT.toStringUnit(part.cna()),
+					UnitGroup.UNITS_COEFFICIENT.getDefaultUnit().toString(part.cna()),
 					share(Math.max(0, part.cd()), data.totalCd)));
 		}
 		return html.append("</html>").toString();

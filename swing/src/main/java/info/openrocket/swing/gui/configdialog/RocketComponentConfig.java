@@ -397,6 +397,15 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 		revalidate();
 	}
 
+	/**
+	 * Add a section after the panel's own sections, while the tabs are shown as sections.
+	 */
+	public void addInspectorSection(String title, JComponent content) {
+		if (sectionsPanel != null) {
+			addSection(title, content, null);
+		}
+	}
+
 	private void addSection(String title, Component content, String tip) {
 		final String key = "ComponentInspector.SectionExpanded." + Integer.toHexString(title.hashCode());
 		final CollapsiblePanel section = new CollapsiblePanel(title, (JComponent) content,
