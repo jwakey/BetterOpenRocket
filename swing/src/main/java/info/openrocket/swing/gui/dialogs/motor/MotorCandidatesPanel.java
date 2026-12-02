@@ -716,6 +716,9 @@ public class MotorCandidatesPanel extends JPanel {
 				selected = shown.get(row);
 				picked = true;
 				selectedDelay = Double.NaN;
+				// The rows draw their outline from the previewed motor. JTable repainted them while a mouse click
+				// was still adjusting the selection, before the preview changed, and skips the repaint now.
+				table.repaint();
 				refreshCharts();
 				refreshPreview();
 			}
