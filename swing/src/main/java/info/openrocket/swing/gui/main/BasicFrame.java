@@ -205,6 +205,8 @@ private static final Translator trans = Application.getTranslator();
 	private boolean showBananaForScaleInToolsMenu = false;
 	private JCheckBoxMenuItem bananaForScaleMenuItem = null;
 	private JPopupMenu.Separator bananaForScaleSeparator = null;
+	/** The Edit menu item that opens the command bar, or null if the command bar is turned off */
+	private JMenuItem commandBarMenuItem = null;
 	private BananaForScale bananaForScaleElement = null;
 	private volatile boolean bananaAltKeyDown = false;
 	private KeyEventDispatcher bananaAltKeyDispatcher = null;
@@ -268,6 +270,9 @@ private static final Translator trans = Application.getTranslator();
 		////  Bottom segment, rocket figure
 		rocketpanel = new RocketPanel(document, this);
 		rocketpanel.setSelectionModel(tree.getSelectionModel());
+		if (((SwingPreferences) Application.getPreferences()).isCommandBarEnabled()) {
+			rocketpanel.getFigure().setTransferHandler(new PartDrop(document, componentSelectionModel));
+		}
 
 		//// The main vertical split pane
 		JSplitPane vertical = new JSplitPane(JSplitPane.VERTICAL_SPLIT, true);
@@ -435,6 +440,15 @@ private static final Translator trans = Application.getTranslator();
 	 */
 	public ComponentInspectorPanel getComponentInspector() {
 		return componentInspector;
+	}
+
+	/**
+	 * Opens the command bar, which inserts parts into the selection, finds components and runs menu commands.
+	 */
+	public void openCommandBar() {
+		CommandBarModel model = new CommandBarModel(document, componentSelectionModel, this,
+				() -> CommandBarModel.getMenuCommands(getJMenuBar(), commandBarMenuItem));
+		CommandBar.open(this, model);
 	}
 
 	private void installBananaAltKeyTracker() {
@@ -785,6 +799,16 @@ private static final Translator trans = Application.getTranslator();
 		////	Redo the previously undone operation
 		item.getAccessibleContext().setAccessibleDescription(trans.get("main.menu.edit.redo.desc"));
 		editMenu.add(item);
+
+		////	Command bar: insert parts, find components, run commands
+		if (((SwingPreferences) Application.getPreferences()).isCommandBarEnabled()) {
+			commandBarMenuItem = new JMenuItem(trans.get("main.menu.edit.commandBar"));
+			commandBarMenuItem.setAccelerator(CommandBar.getKeyStroke());
+			commandBarMenuItem.getAccessibleContext().setAccessibleDescription(
+					trans.get("main.menu.edit.commandBar.desc"));
+			commandBarMenuItem.addActionListener(e -> openCommandBar());
+			editMenu.add(commandBarMenuItem);
+		}
 
 		editMenu.addSeparator();
 
