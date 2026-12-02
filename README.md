@@ -21,7 +21,7 @@ BetterOpenRocket is a redesigned desktop interface for [OpenRocket](https://gith
 3. Run it, using the name of the file you downloaded:
 
    ```
-   java -jar BetterOpenRocket-26.11.1.jar
+   java -jar BetterOpenRocket-00.01.00.jar
    ```
 
 **Updates:** every improvement is published as a new numbered release. When one is out, the app tells you at startup and links to its download page. Download the new jar and use it in place of the old one; your preferences and designs carry over.
