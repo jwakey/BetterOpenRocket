@@ -76,6 +76,35 @@ class ShapeHandlesTest extends BaseTestCase {
 	}
 
 	@Test
+	void fitZoomKeepsTheMovingHandleAtThePointerUntilRelease() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			Rocket rocket = TestRockets.makeEstesAlphaIII();
+			var document = OpenRocketDocumentFactory.createDocumentFromRocket(rocket);
+			RocketFigure figure = paintedFigure(rocket);
+			figure.scaleTo(figure.getSize());
+			paint(figure);
+			var handles = new ShapeHandles(figure, document);
+			handles.setComponent(first(rocket, TrapezoidFinSet.class));
+			var handle = placed(handles, "Height");
+			Point2D tip = handles.figurePosition(handle);
+			int x = (int) Math.round(tip.getX());
+			int y = (int) Math.round(tip.getY());
+			assertTrue(handles.press(x, y));
+			for (int pixels = 20; pixels <= 80; pixels += 20) {
+				handles.drag(x, y - pixels, true);
+				figure.updateFigure();
+				figure.scaleTo(figure.getSize());
+				paint(figure);
+				assertEquals(y - pixels, handles.figurePosition(handle).getY(), 1.5);
+			}
+			double dragScale = figure.getUserScale();
+			handles.release();
+			figure.scaleTo(figure.getSize());
+			assertTrue(figure.getUserScale() < dragScale);
+		});
+	}
+
+	@Test
 	void draggingTheSelectedPartMovesItAndAPressWithoutMovingChangesNothing() throws Exception {
 		SwingUtilities.invokeAndWait(() -> {
 			Rocket rocket = TestRockets.makeEstesAlphaIII();

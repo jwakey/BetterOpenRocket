@@ -67,6 +67,7 @@ import info.openrocket.swing.gui.util.SwingPreferences;
 @SuppressWarnings("serial")
 public class RocketFigure extends AbstractScaleFigure {
 	private Runnable paintListener = null;
+	private boolean holdingDragView;
 	private final List<FigureElement> overlays = new ArrayList<>();
 
 
@@ -141,6 +142,20 @@ public class RocketFigure extends AbstractScaleFigure {
 	public static void updateColors() {
 		motorFillColor = UITheme.getColor(UITheme.Keys.MOTOR_FILL);
 		motorBorderColor = UITheme.getColor(UITheme.Keys.MOTOR_BORDER);
+	}
+
+	/** Keep sizing and drawing against the press-time bounds until a shape drag ends. */
+	void holdDragView(boolean hold) {
+		holdingDragView = hold;
+		if (!hold) {
+			updateFigure();
+			fireChangeEvent();
+		}
+	}
+
+	@Override
+	public boolean scaleTo(double newScale, java.awt.Dimension viewBounds) {
+		return !holdingDragView && super.scaleTo(newScale, viewBounds);
 	}
 
 	public Point getAutoZoomPoint(){
@@ -701,6 +716,9 @@ public class RocketFigure extends AbstractScaleFigure {
 	 */
 	@Override
 	protected void updateSubjectDimensions() {
+		if (holdingDragView) {
+			return;
+		}
 		// calculate bounds, and store in class variables
 		
 		final BoundingBox bounds = rocket.getSelectedConfiguration().getBoundingBox();
@@ -729,6 +747,9 @@ public class RocketFigure extends AbstractScaleFigure {
 	 */
 	@Override
 	protected void updateCanvasOrigin() {
+		if (holdingDragView) {
+			return;
+		}
 		final int subjectWidth = (int)(subjectBounds_m.getWidth()*scale);
 		final int subjectHeight = (int)(subjectBounds_m.getHeight()*scale);
 		final int mid_x = (Math.max(getWidth(), subjectWidth) / 2);

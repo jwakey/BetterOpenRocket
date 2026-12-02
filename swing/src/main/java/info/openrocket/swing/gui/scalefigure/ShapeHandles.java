@@ -575,6 +575,7 @@ final class ShapeHandles implements FigureElement {
 		}
 		if (!drag.started) {
 			drag.started = true;
+			figure.holdDragView(true);
 			document.startUndo(String.format(trans.get("ShapeHandles.Undo"), trans.get(handle.label())));
 		}
 		set(component, handle.property(), target);
@@ -624,6 +625,7 @@ final class ShapeHandles implements FigureElement {
 		boolean started = drag.started;
 		if (started) {
 			document.stopUndo();
+			figure.holdDragView(false);
 		}
 		drag = null;
 		figure.repaint();
