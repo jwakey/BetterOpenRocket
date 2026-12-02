@@ -35,31 +35,13 @@ Shared state for any agent working on the overhaul. Read this, `AGENTS.md`, `CON
 
 PR [#11](https://github.com/jwakey/BetterOpenRocket/pull/11) merged as `e87bda163`. The final Windows core log recorded 1,763 passing tests. The prior handoff recorded 543 passing Swing tests with live OpenGL excluded and a successful app check on the simple model rocket.
 
-### Step 4: finish on `ui/04a-drag-handles`
+### Paused at Joe's request
 
-Worktree `C:\Users\the_w\Documents\BOR-04`. Commits on top of 3c:
-- `dc200ca79` 4a: `ShapeHandles` (scalefigure) draws handles on the selected part in the side and top views. Fin height, sweep, tip and root chord; tube, nose and transition length; tube diameter; dragging the part moves it (`AxialOffset`). Each handle's movement per meter is measured on a rocket copy, so handles that cannot follow the mouse are hidden. One `startUndo`/`stopUndo` per drag. The drag keeps the projection from the press. Values are rounded to a power of ten about one pixel in the length unit. Dashed ghost of the old shape and a value readout. Preference `SwingPreferences.isShapeHandlesEnabled` (General). `RocketFigure` gained `getFigureTransformation`, `modelToFigure`, `getFigureToModelTransform`, `getDrawnShapes`, `addOverlay`.
-- `8aef9c5cf` 4b: snapping within 6 px to the caliper snap targets (`CaliperSnapRegistry`) of parts the drag does not move or reshape (found by probing a copy). Snapped values are not rounded; Alt drags freely. The readout shows stability and its change (`RocketPanel` calls `shapeHandles.setStability`).
-- `0c1978344` 4c: `InsertPoints` draws "+" marks above body joints; clicking one offers a body tube, transition or bulkhead, inserted as one undo step and selected.
-- Targeted tests pass: `ShapeHandlesTest` (5) and `InsertPointsTest` (3). Full suites not run yet.
+Step 4 merged in [#12](https://github.com/jwakey/BetterOpenRocket/pull/12) as `bd975e767`. BOR-04 is clean. The inspector regression, fit-zoom drag and aft insertion fixes passed their targeted checks. The full Windows Swing run passed 573 tests including live OpenGL, with one font test skipped. In the app a drag changed fin height from 3 to 4.44 cm, one Undo restored it, and the aft insert point added and selected a body tube.
 
-Uncommitted in BOR-04, in progress at handoff:
-1. Inspector width bug found in the app check. After a live edit (drag, or any external change), the fin set's General fields were pushed out of view to the right. Cause: wrapping `JTextArea`s (the placement sentence in `PlacementPanel`, the comment area in `RocketComponentConfig.commentTab`) prefer their unwrapped text width (about 2000 px), so `ComponentInspectorPanel.ScrollableHolder` stops tracking the viewport width and scrolls horizontally. The uncommitted fix gives both `w 10:10:max` in MigLayout (comment also `hmin 60lp`). It is untested.
-2. `ComponentInspectorPanelTest` contains a temporary diagnostic test `zzDiagWidths` and helper `dumpWide`. Run it once to confirm the holder's preferred width drops to near the viewport width (it prints `DIAG` lines with `-i`), then delete both before committing. If other components are still wider than the viewport, fix them the same way. Commit as its own commit ("Keep wrapping text from widening the inspector"), then run `ComponentInspectorPanelTest`.
+Resume with BOR-05 only unless Joe requests otherwise. Commit `c5fb821ae` contains the command bar. Additional local changes include the drawing drop, insertion code and tests. Ten initial insertion tests passed. Bring the branch up to the Step 4 merge and check the complete interaction before opening its PR.
 
-Still to do for Step 4:
-3. In fit zoom the drawing rescales while a drag changes the rocket's size, so the handle drifts away from the mouse (the values are right). Fix: hold the figure's scale and origin during a drag. For example, add a flag to `RocketFigure` that skips `updateSubjectDimensions`, `updateCanvasOrigin`, `updateCanvasSize` and `updateTransform` in `paintComponent` while `ShapeHandles` is dragging, and refit on release.
-4. The "+" mark after the last body part of a stage sits inside the fin outline. Place end-of-stage marks aft of the end on the axis instead (`InsertPoints.markPosition`).
-5. Dragging a part type from the outline's add list onto the drawing waits for Step 5's add list.
-6. Then run the full suites, check in the app (select fins, drag the tip, check the readout, undo, snapping, "+" menu), and open one PR for Step 4 into `ui-overhaul` after 3c is merged.
-
-Verified in the app before the fixes: handles appear on the right points; dragging height 3 to 4.35 cm showed "Height 4.35 cm (+1.35 cm), Stability 3.35 cal (+0.515 cal)" and the flight strip updated its deltas.
-
-### Step 5 and Step 8 subagents (stopped)
-
-- `C:\Users\the_w\Documents\BOR-05`, branch `ui/05-command-bar` off `ui-overhaul` at #9. Uncommitted, untested changes: `BasicFrame`, `ComponentAddButtons`, `ComponentButton`, `DesignPanel`, `GeneralPreferencesPanel`, `SwingPreferences`, `messages.properties`, and new `AddPartsPanel`, `CommandBar`, `CommandBarModel`, `ComponentInserter`, `InsertionAdvice`, `ComponentInserterTest` (all in `gui/main`). Review, compile, test and finish, or discard with `git checkout . && git clean -fd` in that worktree.
-- `C:\Users\the_w\Documents\BOR-08`, branch `ui/08-flight-analysis` off `ui-overhaul` at #9. Only untracked `gui/plot/analysis/` files: `FlightAnalysisChart`, `FlightAnalysisModel`, `FlightRun`. An early start; review or discard.
-- Both worktrees have a local, gitignored copy of `CLAUDE.md`. Never stage it.
+BOR-06 has uncommitted configuration matrix and named-site persistence changes. An intermediate compile passed. The full core run was underway at pause; check `%TEMP%/bor06-core.log` before claiming a result. The matrix still needs review, tests and app verification. BOR-07 is clean at the Step 4 merge. BOR-08 retains uncommitted analysis UI and tests. A BasicFrame check exercised opening the analysis, freezing a run, event stepping, scrubbing and adding a plot. The crowded axis labels were under review. There is no Step 5, 6, 7 or 8 PR.
 
 ### Notes for whoever continues
 
@@ -83,10 +65,12 @@ Verified in the app before the fixes: handles appear on the right points; draggi
 | 3a Contribution strip | `ui/03a-contribution-strip` | [#9](https://github.com/jwakey/BetterOpenRocket/pull/9) | Merged. |
 | 3b "What this part does to the flight" | `ui/03b-part-effect` | [#10](https://github.com/jwakey/BetterOpenRocket/pull/10) | Merged. |
 | 3c Sensitivity per +1 mm | `ui/03c-sensitivity` (pushed) | [#11](https://github.com/jwakey/BetterOpenRocket/pull/11) | Merged as `e87bda163`. |
-| 4 Direct manipulation | `ui/04a-drag-handles` (pushed, based on 3c) | none yet | Three commits done, fixes in progress. See "Handoff". |
-| 5 Command bar | `ui/05-command-bar` (local only) | | Subagent stopped mid-work; uncommitted, untested. See "Handoff". |
-| 8 Flight analysis | `ui/08-flight-analysis` (local only) | | Subagent stopped early; three untracked files. See "Handoff". |
-| 6, 7, 9, 10 | not started | | |
+| 4 Direct manipulation | `ui/04a-drag-handles` | [#12](https://github.com/jwakey/BetterOpenRocket/pull/12) | Merged. |
+| 5 Command bar | `ui/05-command-bar` | | Paused with local changes. |
+| 6 Configuration matrix | `ui/06-configuration-matrix` | | Uncommitted draft. |
+| 7 Motor picker | `ui/07-motor-picker` | | Worktree prepared. |
+| 8 Flight analysis | `ui/08-flight-analysis` | | Uncommitted draft and app check. |
+| 9, 10 | not started | | |
 
 ### 1b implementation and verification
 
