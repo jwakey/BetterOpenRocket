@@ -443,7 +443,7 @@ public class WorkspaceHeader extends JPanel {
 					new java.awt.font.FontRenderContext(null, true, true)).getWidth());
 			Insets in = getInsets();
 			Dimension size = super.getPreferredSize();
-			size.width = Math.max(size.width, (int) Math.ceil(text) + in.left + in.right + WorkspaceStyle.px(4));
+			size.width = Math.max(size.width, (int) Math.ceil(text) + in.left + in.right + WorkspaceStyle.px(10));
 			return size;
 		}
 

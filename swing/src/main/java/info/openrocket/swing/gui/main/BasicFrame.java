@@ -502,6 +502,12 @@ private static final Translator trans = Application.getTranslator();
 	private JSplitPane shellInspectorSplit;
 	/** The docked inspector of the workspace shell, set while the shell is built */
 	private ComponentInspectorPanel shellInspector;
+	/** The cards of the Configurations workspace: the matrix, or the tables it replaces */
+	private JPanel configurationCards;
+	/** Whether the Configurations workspace shows the tables rather than the matrix */
+	private boolean configurationTablesShown;
+	private static final String MATRIX_CARD = "matrix";
+	private static final String TABLES_CARD = "tables";
 	/** The split between the outline and the drawing in the workspace shell */
 	private JSplitPane outlineSplit;
 
@@ -522,14 +528,28 @@ private static final Translator trans = Application.getTranslator();
 		flightWorkspace = new JTabbedPane();
 		flightWorkspace.putClientProperty(com.formdev.flatlaf.FlatClientProperties.TABBED_PANE_TAB_TYPE,
 				com.formdev.flatlaf.FlatClientProperties.TABBED_PANE_TAB_TYPE_CARD);
-		if (((SwingPreferences) prefs).isConfigurationMatrixEnabled()) {
-			matrix = new ConfigurationMatrix(this, document);
-			flightWorkspace.addTab(trans.get("Matrix.title"), matrix);
-		}
 		flightWorkspace.addTab(trans.get("BasicFrame.tab.Flightconfig"), flightConfigurationPanel);
 		flightWorkspace.addTab(trans.get("BasicFrame.tab.Flightsim"), simulationPanel);
 		flightWorkspace.addChangeListener(this::stateChanged);
-		configurationsSplit = workspaceSplit(flightWorkspace, null, 1);
+		java.awt.Component configurations = flightWorkspace;
+		if (((SwingPreferences) prefs).isConfigurationMatrixEnabled()) {
+			// The matrix replaces the motor and simulation tables, which stay one click away
+			matrix = new ConfigurationMatrix(this, document, true);
+			matrix.setShowTables(() -> showConfigurationTables(true));
+			JPanel tables = new JPanel(new BorderLayout());
+			JPanel back = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING, WorkspaceStyle.px(8),
+					WorkspaceStyle.px(6)));
+			javax.swing.JButton toMatrix = WorkspaceStyle.link(trans.get("Matrix.backToMatrix"));
+			toMatrix.addActionListener(e -> showConfigurationTables(false));
+			back.add(toMatrix);
+			tables.add(back, BorderLayout.NORTH);
+			tables.add(flightWorkspace, BorderLayout.CENTER);
+			configurationCards = new JPanel(new CardLayout());
+			configurationCards.add(matrix, MATRIX_CARD);
+			configurationCards.add(tables, TABLES_CARD);
+			configurations = configurationCards;
+		}
+		configurationsSplit = workspaceSplit(configurations, null, 1);
 		configurationsSplit.setDividerSize(0);
 
 		flightAnalysis = new FlightAnalysisPanel(document, true);
@@ -605,6 +625,19 @@ private static final Translator trans = Application.getTranslator();
 		}
 		((CardLayout) workspaceCards.getLayout()).show(workspaceCards, workspace.name());
 		header.setWorkspace(workspace);
+		stateChanged(null);
+	}
+
+	/** Shows the motor and simulation tables of the Configurations workspace, or the matrix. */
+	private void showConfigurationTables(boolean tables) {
+		if (configurationCards == null) {
+			return;
+		}
+		configurationTablesShown = tables;
+		((CardLayout) configurationCards.getLayout()).show(configurationCards, tables ? TABLES_CARD : MATRIX_CARD);
+		if (!tables) {
+			matrix.refresh();
+		}
 		stateChanged(null);
 	}
 
@@ -1811,9 +1844,10 @@ private static final Translator trans = Application.getTranslator();
 				showWorkspace(Workspace.DESIGN);
 				return;
 			}
-			java.awt.Component page = tab == SIMULATION_TAB ? simulationPanel
-					: matrix != null ? matrix : flightConfigurationPanel;
-			flightWorkspace.setSelectedComponent(page);
+			if (tab == SIMULATION_TAB) {
+				flightWorkspace.setSelectedComponent(simulationPanel);
+			}
+			showConfigurationTables(tab == SIMULATION_TAB);
 			showWorkspace(Workspace.CONFIGURATIONS);
 			return;
 		}
@@ -1827,8 +1861,7 @@ private static final Translator trans = Application.getTranslator();
 
 	public boolean isConfigurationMatrixSelected() {
 		if (shell) {
-			return workspace == Workspace.CONFIGURATIONS && matrix != null
-					&& flightWorkspace.getSelectedComponent() == matrix;
+			return workspace == Workspace.CONFIGURATIONS && matrix != null && !configurationTablesShown;
 		}
 		return flightWorkspace != null && tabbedPane.getSelectedComponent() == flightWorkspace
 				&& flightWorkspace.getSelectedComponent() == matrix;
@@ -1837,7 +1870,8 @@ private static final Translator trans = Application.getTranslator();
 	public int getSelectedTab() {
 		if (shell) {
 			if (workspace == Workspace.CONFIGURATIONS) {
-				return flightWorkspace.getSelectedComponent() == simulationPanel ? SIMULATION_TAB
+				boolean tables = matrix == null || configurationTablesShown;
+				return tables && flightWorkspace.getSelectedComponent() == simulationPanel ? SIMULATION_TAB
 						: FLIGHT_CONFIGURATION_TAB;
 			}
 			return workspace == Workspace.DESIGN ? DESIGN_TAB : OTHER_WORKSPACE;
