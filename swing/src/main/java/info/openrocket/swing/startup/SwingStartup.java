@@ -6,7 +6,6 @@ import java.awt.event.ActionListener;
 import java.io.File;
 import java.io.IOException;
 import java.io.PrintStream;
-import java.util.Arrays;
 import java.util.stream.IntStream;
 
 import javax.swing.JOptionPane;
@@ -125,19 +124,20 @@ public class SwingStartup {
 			try {
 				// We're only interested in the big decimal part of the JRE version
 				int version = Integer.parseInt(JREVersion.split("\\.")[0]);
-				if (IntStream.of(Application.SUPPORTED_JRE_VERSIONS).noneMatch(c -> c == version)) {
+				if (version >= Application.MIN_JRE_VERSION
+						&& IntStream.of(Application.SUPPORTED_JRE_VERSIONS).noneMatch(c -> c == version)) {
+					log.warn("Running on Java " + JREVersion + ", which OpenRocket has not been tested on");
+				}
+				if (version < Application.MIN_JRE_VERSION) {
 					String title = "Unsupported Java version";
 					String message1 = "Unsupported Java version: %s";
-					String message2 = "Supported version(s): %s";
+					String message2 = "Supported version(s): %s or newer";
 					String message3 = "Please change the Java Runtime Environment version or install OpenRocket using a packaged installer.";
 
 					StringBuilder message = new StringBuilder();
 					message.append(String.format(message1, JREVersion));
 					message.append("\n");
-					String[] supported = Arrays.stream(Application.SUPPORTED_JRE_VERSIONS)
-							.mapToObj(String::valueOf)
-							.toArray(String[]::new);
-					message.append(String.format(message2, String.join(", ", supported)));
+					message.append(String.format(message2, Application.MIN_JRE_VERSION));
 					message.append("\n\n");
 					message.append(message3);
 

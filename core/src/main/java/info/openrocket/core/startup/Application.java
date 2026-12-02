@@ -23,9 +23,11 @@ public final class Application {
 	
 	private static Injector injector;
 
-	// Supported Java Runtime Environment versions in which OR is allowed to run
-	// (e.g. '17' for Java 17)
+	// Java Runtime Environment versions that OR has been tested on (e.g. '17' for Java 17)
 	public static int[] SUPPORTED_JRE_VERSIONS = { 17, 21 };
+
+	// The oldest Java Runtime Environment version OR runs on. Newer versions than the tested ones are allowed.
+	public static final int MIN_JRE_VERSION = 17;
 
 	/**
 	 * Return whether to use additional safety code checks.
