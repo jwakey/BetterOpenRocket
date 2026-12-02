@@ -163,6 +163,43 @@ public final class WorkspaceSnapshot {
 			});
 			System.out.println("Wrote " + new File(out, "picker.png").getAbsolutePath());
 		}
+		if (only != null && only.toUpperCase().contains("COMMAND")) {
+			// The command bar over the Design workspace, with a search typed in
+			String query = System.getProperty("snapshot.query", "fin");
+			CommandBar[] bar = new CommandBar[1];
+			SwingUtilities.invokeAndWait(() -> {
+				frame[0].showWorkspace(Workspace.DESIGN);
+				frame[0].validate();
+				frame[0].openCommandBar();
+				bar[0] = CommandBar.getOpenBar();
+				bar[0].getSearchField().setText(query);
+				bar[0].pack();
+				bar[0].validate();
+			});
+			Thread.sleep(1000);
+			SwingUtilities.invokeAndWait(() -> {
+				try {
+					Container content = bar[0].getRootPane();
+					BufferedImage image = new BufferedImage(content.getWidth() + 80, content.getHeight() + 80,
+							BufferedImage.TYPE_INT_RGB);
+					Graphics2D g = image.createGraphics();
+					g.setColor(new java.awt.Color(0x5B616B));
+					g.fillRect(0, 0, image.getWidth(), image.getHeight());
+					g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+					g.translate(40, 40);
+					content.paint(g);
+					g.dispose();
+					ImageIO.write(image, "png", new File(out, "command.png"));
+					try (PrintWriter w = new PrintWriter(new File(out, "command.txt"), StandardCharsets.UTF_8)) {
+						dump(w, bar[0].getContentPane(), 0, 0, 0);
+					}
+				} catch (Exception e) {
+					throw new RuntimeException(e);
+				}
+				bar[0].dispose();
+			});
+			System.out.println("Wrote " + new File(out, "command.png").getAbsolutePath());
+		}
 		SwingUtilities.invokeAndWait(() -> frame[0].dispose());
 	}
 
