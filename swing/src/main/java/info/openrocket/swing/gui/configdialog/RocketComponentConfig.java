@@ -23,6 +23,7 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
@@ -53,6 +54,7 @@ import info.openrocket.swing.gui.adaptors.DoubleModel;
 import info.openrocket.swing.gui.adaptors.PresetModel;
 import info.openrocket.swing.gui.adaptors.TextComponentSelectionKeyListener;
 import info.openrocket.swing.gui.components.BasicSlider;
+import info.openrocket.swing.gui.components.CollapsiblePanel;
 import info.openrocket.swing.gui.components.DescriptionArea;
 import info.openrocket.swing.gui.components.StyledLabel;
 import info.openrocket.swing.gui.components.StyledLabel.Style;
@@ -108,6 +110,14 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 	
 	private JLabel infoLabel;
 	private StyledLabel multiCompEditLabel;
+
+	/** The scroll pane around the tabs, replaced by the sections when the tabs are shown as sections */
+	private JScrollPane tabScrollPane;
+	/** The tabs shown as collapsible sections in one column, or null while they are shown as tabs */
+	private JPanel sectionsPanel = null;
+	private JPanel overridePanel;
+	private StyledLabel computedMassLabel;
+	private StyledLabel computedCGLabel;
 
 	private boolean allSameType;		// Checks whether all listener components are of the same type as <component>
 	private boolean allMassive;			// Checks whether all listener components, and this component, are massive
@@ -195,7 +205,8 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 		});
 
 		//// Override and Mass and CG override options
-		tabbedPane.addTab(trans.get("RocketCompCfg.tab.Override"), null, overrideTab(),
+		overridePanel = overrideTab();
+		tabbedPane.addTab(trans.get("RocketCompCfg.tab.Override"), null, overridePanel,
 				trans.get("RocketCompCfg.tab.Override.ttip"));
 		if (allMassive) {
 			//// Appearance options
@@ -209,12 +220,12 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 		tabbedPane.addTab(trans.get("RocketCompCfg.tab.Comment"), null, commentTab(),
 				trans.get("RocketCompCfg.tab.Comment.ttip"));
 
-        JScrollPane scrollPane = new JScrollPane(tabbedPane);
-        scrollPane.setBorder(null);
-        scrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
-        scrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+        tabScrollPane = new JScrollPane(tabbedPane);
+        tabScrollPane.setBorder(null);
+        tabScrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
+        tabScrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
 
-        this.add(scrollPane, "newline, grow, push, wrap");
+        this.add(tabScrollPane, "newline, grow, push, wrap");
 
 		addButtons();
 
@@ -347,6 +358,74 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 		} else {
 			parent.setFocusTraversalPolicy(policy);
 		}
+	}
+
+	/**
+	 * Show the tabs as collapsible sections in one column, for a docked panel. The placement controls move to a
+	 * section of their own, after the first section. Whether each section is expanded is remembered.
+	 */
+	public void showTabsAsSections() {
+		if (sectionsPanel != null || tabScrollPane.getParent() != this) {
+			return;
+		}
+		sectionsPanel = new JPanel(new MigLayout("fillx, wrap 1, ins 0, gapy 4", "[grow, fill]"));
+
+		List<String> titles = new ArrayList<>();
+		List<Component> contents = new ArrayList<>();
+		List<String> tips = new ArrayList<>();
+		for (int i = 0; i < tabbedPane.getTabCount(); i++) {
+			titles.add(tabbedPane.getComponentAt(i) == overridePanel ?
+					trans.get("RocketCompCfg.section.MassAndOverrides") : tabbedPane.getTitleAt(i));
+			contents.add(tabbedPane.getComponentAt(i));
+			tips.add(tabbedPane.getToolTipTextAt(i));
+		}
+		PlacementPanel placement = findPlacementPanel(tabbedPane);
+		tabbedPane.removeAll();
+
+		for (int i = 0; i < contents.size(); i++) {
+			addSection(titles.get(i), contents.get(i), tips.get(i));
+			if (i == 0 && placement != null) {
+				placement.getParent().remove(placement);
+				placement.useSentenceForm();
+				addSection(trans.get("PlacementPanel.title.Placement"), placement, null);
+			}
+		}
+
+		int index = getComponentZOrder(tabScrollPane);
+		remove(tabScrollPane);
+		add(sectionsPanel, "newline, growx, pushx, wrap", index);
+		revalidate();
+	}
+
+	private void addSection(String title, Component content, String tip) {
+		final String key = "ComponentInspector.SectionExpanded." + Integer.toHexString(title.hashCode());
+		final CollapsiblePanel section = new CollapsiblePanel(title, (JComponent) content,
+				preferences.getBoolean(key, true));
+		section.getHeaderButton().setToolTipText(tip);
+		section.getHeaderButton().addActionListener(e -> preferences.putBoolean(key, section.getHeaderButton().isSelected()));
+		sectionsPanel.add(section);
+	}
+
+	private static PlacementPanel findPlacementPanel(Component c) {
+		if (c instanceof PlacementPanel placement) {
+			return placement;
+		}
+		if (c instanceof Container container) {
+			for (Component child : container.getComponents()) {
+				PlacementPanel placement = findPlacementPanel(child);
+				if (placement != null) {
+					return placement;
+				}
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Returns whether the tabs are shown as collapsible sections.
+	 */
+	public boolean isShowingSections() {
+		return sectionsPanel != null;
 	}
 
 	protected void addButtons(JButton... buttons) {
@@ -494,6 +573,16 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 		// Component name
 		componentNameField.setText(component.getName());
 
+		// Computed values beside the overrides
+		if (computedMassLabel != null) {
+			computedMassLabel.setText(String.format(trans.get("RocketCompCfg.lbl.Computed"),
+					UnitGroup.UNITS_MASS.getDefaultUnit().toStringUnit(component.getComponentMass())));
+		}
+		if (computedCGLabel != null) {
+			computedCGLabel.setText(String.format(trans.get("RocketCompCfg.lbl.Computed"),
+					UnitGroup.UNITS_LENGTH.getDefaultUnit().toStringUnit(component.getComponentCG().getX())));
+		}
+
 		List<RocketComponent> listeners = component.getConfigListeners();
 
 		// Info label
@@ -593,7 +682,13 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 		return tabbedPane.getSelectedIndex();
 	}
 
+	/**
+	 * Returns the title of the selected tab, or null if the tabs are shown as sections.
+	 */
 	public String getSelectedTabName() {
+		if (sectionsPanel != null) {
+			return null;
+		}
 		if (tabbedPane != null) {
 			return tabbedPane.getTitleAt(tabbedPane.getSelectedIndex());
 		} else {
@@ -602,13 +697,13 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 	}
 
 	public void setSelectedTabIndex(int index) {
-		if (tabbedPane != null) {
+		if (tabbedPane != null && index < tabbedPane.getTabCount()) {
 			tabbedPane.setSelectedIndex(index);
 		}
 	}
 
 	public void setSelectedTab(String tabName) {
-		if (tabbedPane != null) {
+		if (tabbedPane != null && tabbedPane.getTabCount() > 0) {
 			for (int i = 0; i < tabbedPane.getTabCount(); i++) {
 				if (tabbedPane.getTitleAt(i).equals(tabName)) {
 					tabbedPane.setSelectedIndex(i);
@@ -653,6 +748,12 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 		bm.addEnableComponent(checkSub, true);
 		checkboxes.add(checkSub, "gapleft 25lp, wrap");
 		order.add(checkSub);
+
+		////// Computed mass, which the override replaces
+		if (component.isMassive()) {
+			computedMassLabel = new StyledLabel(" ", -1);
+			checkboxes.add(computedMassLabel, "gapleft 25lp, wrap");
+		}
 
 		////// Mass overridden by
 		if (component.getMassOverriddenBy() != null) {
@@ -719,6 +820,12 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 		bm.addEnableComponent(checkSub, true);
 		checkboxes.add(checkSub, "gapleft 25lp, wrap");
 		order.add(checkSub);
+
+		////// Computed CG, which the override replaces
+		if (component.isMassive()) {
+			computedCGLabel = new StyledLabel(" ", -1);
+			checkboxes.add(computedCGLabel, "gapleft 25lp, wrap");
+		}
 
 		////// CG overridden by
 		if (component.getCGOverriddenBy() != null) {
