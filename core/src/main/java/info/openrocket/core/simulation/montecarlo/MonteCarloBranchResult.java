@@ -3,11 +3,20 @@ package info.openrocket.core.simulation.montecarlo;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.List;
 
 /** Scalar outputs and status for one flight-data branch in one trajectory. */
 public record MonteCarloBranchResult(String branchId, int branchIndex, String branchName,
-		Map<MonteCarloMetric, Double> metrics, String failureMessage) {
+		Map<MonteCarloMetric, Double> metrics, String failureMessage, List<GroundPoint> groundTrack) {
+	public record GroundPoint(double east, double north) {}
+
+	public MonteCarloBranchResult(String branchId, int branchIndex, String branchName,
+			Map<MonteCarloMetric, Double> metrics, String failureMessage) {
+		this(branchId, branchIndex, branchName, metrics, failureMessage, List.of());
+	}
+
 	public MonteCarloBranchResult {
+		groundTrack = List.copyOf(groundTrack);
 		EnumMap<MonteCarloMetric, Double> copy = new EnumMap<>(MonteCarloMetric.class);
 		copy.putAll(metrics);
 		metrics = Collections.unmodifiableMap(copy);

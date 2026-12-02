@@ -16,13 +16,15 @@ import java.util.List;
 public final class FlightPoseProvider implements PoseProvider {
 	private final double[] t;
 	private final double[] east, north, alt;
-	private final double[] thetaZenith;     // optional
-	private final double[] phiAzimuth;      // optional
+	private final double[] pitch;     // optional
+	private final double[] heading;
+	private final double[] roll;
 
 	private FlightPoseProvider(double[] t, double[] east, double[] north, double[] alt,
-							   double[] thetaZenith, double[] phiAzimuth) {
+							   double[] pitch, double[] heading, double[] roll) {
 		this.t = t; this.east = east; this.north = north; this.alt = alt;
-		this.thetaZenith = thetaZenith; this.phiAzimuth = phiAzimuth;
+		this.pitch = pitch; this.heading = heading;
+		this.roll = roll;
 	}
 
 	// ---------- Factory ----------
@@ -37,15 +39,15 @@ public final class FlightPoseProvider implements PoseProvider {
 
 		if (eastL == null || northL == null) {
 			List<Double> rXY  = branch.get(FlightDataType.TYPE_POSITION_XY);
-			List<Double> dirL = branch.get(FlightDataType.TYPE_POSITION_DIRECTION); // azimuth from east, radians
+			List<Double> dirL = branch.get(FlightDataType.TYPE_POSITION_DIRECTION); // clockwise from north, radians
 			if (rXY != null && dirL != null) {
 				eastL  = new ArrayList<>(rXY.size());
 				northL = new ArrayList<>(rXY.size());
 				for (int i = 0; i < Math.min(rXY.size(), dirL.size()); i++) {
 					double r = nz(rXY.get(i));
-					double th = nz(dirL.get(i)); // measured from east CCW -> engine x/z mapping below
-					eastL.add(r * Math.cos(th));
-					northL.add(r * Math.sin(th));
+					double th = nz(dirL.get(i));
+					eastL.add(r * Math.sin(th));
+					northL.add(r * Math.cos(th));
 				}
 			}
 		}
@@ -56,15 +58,26 @@ public final class FlightPoseProvider implements PoseProvider {
 		List<Double> altL = nvl(branch.get(FlightDataType.TYPE_ALTITUDE),
 				branch.get(FlightDataType.TYPE_ALTITUDE_ABOVE_SEA));
 		if (altL == null) throw new IllegalArgumentException("FlightDataBranch lacks altitude channel");
+		if (branch.getView(FlightDataType.TYPE_ALTITUDE) == null) {
+			double padAltitude = altL.get(0);
+			altL = altL.stream().map(altitude -> altitude - padAltitude).toList();
+		}
 
 		// Optional orientation
-		List<Double> thetaL = branch.get(FlightDataType.TYPE_ORIENTATION_THETA); // 0 = up
-		List<Double> phiL   = branch.get(FlightDataType.TYPE_ORIENTATION_PHI);   // azimuth from east, CCW
+		List<Double> thetaL = branch.get(FlightDataType.TYPE_ORIENTATION_THETA); // elevation above the horizon
+		List<Double> phiL   = branch.get(FlightDataType.TYPE_ORIENTATION_PHI);   // heading clockwise from north
 
 		// Length align (defensive)
 		int n = minLen(tL, eastL, northL, altL);
 		if (thetaL != null) n = Math.min(n, thetaL.size());
 		if (phiL   != null) n = Math.min(n, phiL.size());
+
+		for (int i = 0; i < n; i++) {
+			if (!Double.isFinite(tL.get(i)) || (i > 0 && tL.get(i) < tL.get(i - 1))
+					|| !Double.isFinite(eastL.get(i)) || !Double.isFinite(northL.get(i)) || !Double.isFinite(altL.get(i))) {
+				throw new IllegalArgumentException("Missing or unordered position samples");
+			}
+		}
 
 		return new FlightPoseProvider(
 				toPrimitive(tL, n),
@@ -72,7 +85,8 @@ public final class FlightPoseProvider implements PoseProvider {
 				toPrimitive(northL, n),
 				toPrimitive(altL, n),
 				(thetaL != null ? toPrimitive(thetaL, n) : null),
-				(phiL   != null ? toPrimitive(phiL,   n) : null)
+				(phiL == null ? null : unwrap(toPrimitive(phiL, n))),
+				integrateRoll(tL, branch.getView(FlightDataType.TYPE_ROLL_RATE), n)
 		);
 	}
 
@@ -87,15 +101,15 @@ public final class FlightPoseProvider implements PoseProvider {
 
 	@Override
 	public Quaternionf getOrientation(double time) {
-		// Preferred: explicit zenith/azimuth
-		if (thetaZenith != null && phiAzimuth != null) {
-			float th = sample(t, thetaZenith, time); // 0 = up (+Y)
-			float ph = sample(t, phiAzimuth,  time); // 0 = +X (east), CCW towards +Z in OR -> -Z in engine
-			Vector3f horiz = new Vector3f((float)Math.cos(ph), 0f, (float)-Math.sin(ph)); // -Z for engine
-			Vector3f dir = new Vector3f(horiz).mul((float)Math.sin(th))
-					.add(0f, (float)Math.cos(th), 0f)
-					.normalize();
-			return new Quaternionf().rotateTo(new Vector3f(0,1,0), dir);
+		if (pitch != null && heading != null) {
+			float elevation = sample(t, pitch, time);
+			float bearing = sample(t, heading, time);
+			if (Float.isFinite(elevation) && Float.isFinite(bearing)) {
+				float horizontal = (float) Math.cos(elevation);
+				Vector3f dir = new Vector3f(horizontal * (float) Math.sin(bearing),
+						(float) Math.sin(elevation), -horizontal * (float) Math.cos(bearing));
+				return new Quaternionf().rotateTo(new Vector3f(0, 1, 0), dir).rotateY(visualRoll(time));
+			}
 		}
 
 		// Fallback: face the velocity (central difference of position)
@@ -105,7 +119,43 @@ public final class FlightPoseProvider implements PoseProvider {
 		Vector3f v = p1.sub(p0, new Vector3f());
 		if (v.lengthSquared() < 1e-12f) return new Quaternionf(); // no rotation
 		v.normalize();
-		return new Quaternionf().rotateTo(new Vector3f(0,1,0), v);
+		return new Quaternionf().rotateTo(new Vector3f(0,1,0), v).rotateY(visualRoll(time));
+	}
+
+	/** Integrated from the recorded roll rate with zero initial roll. */
+	public double getRoll(double time) {
+		return roll == null ? Double.NaN : sample(t, roll, time);
+	}
+
+	private float visualRoll(double time) {
+		double value = getRoll(time);
+		return Double.isFinite(value) ? (float) value : 0;
+	}
+
+	private static double[] integrateRoll(List<Double> times, List<Double> rates, int n) {
+		if (rates == null || rates.size() < n || n == 0) {
+			return null;
+		}
+		double[] angles = new double[n];
+		angles[0] = Double.isFinite(rates.get(0)) ? 0 : Double.NaN;
+		for (int i = 1; i < n; i++) {
+			double dt = times.get(i) - times.get(i - 1);
+			if (dt == 0) {
+				angles[i] = angles[i - 1];
+			} else {
+				angles[i] = angles[i - 1] + 0.5 * (rates.get(i - 1) + rates.get(i)) * dt;
+			}
+		}
+		return angles;
+	}
+
+	private static double[] unwrap(double[] angles) {
+		for (int i = 1; i < angles.length; i++) {
+			if (Double.isFinite(angles[i]) && Double.isFinite(angles[i - 1])) {
+				angles[i] = angles[i - 1] + Math.IEEEremainder(angles[i] - angles[i - 1], 2 * Math.PI);
+			}
+		}
+		return angles;
 	}
 
 	@Override public double getStartTime() { return t[0]; }
@@ -133,6 +183,7 @@ public final class FlightPoseProvider implements PoseProvider {
 		if (hi <= 0) return (float)vs[0];
 		if (hi >= ts.length) return (float)vs[ts.length - 1];
 		int lo = hi - 1;
+		if (t == ts[lo]) return (float)vs[lo];
 		double a = ts[lo], b = ts[hi];
 		double u = (t - a) / Math.max(1e-9, (b - a));
 		return (float)((1.0 - u) * vs[lo] + u * vs[hi]);

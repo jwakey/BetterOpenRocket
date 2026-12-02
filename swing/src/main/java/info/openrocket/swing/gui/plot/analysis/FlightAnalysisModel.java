@@ -116,7 +116,7 @@ final class FlightAnalysisModel {
 		if (run.getBranch() == null) {
 			throw new IllegalArgumentException("A flight trace is required");
 		}
-		FlightRun snapshot = FlightRun.snapshot(name, run.getDetail(), data.clone(), nextStyleIndex++);
+		FlightRun snapshot = FlightRun.snapshot(name, run.getDetail(), data.clone(), nextStyleIndex++, run.copyRocket());
 		runs.add(snapshot);
 		return snapshot;
 	}

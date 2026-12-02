@@ -45,8 +45,8 @@ class AnimationTest {
 				FlightDataType.TYPE_ALTITUDE,
 				FlightDataType.TYPE_ORIENTATION_THETA,
 				FlightDataType.TYPE_ORIENTATION_PHI);
-		addPoint(branch, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0);
-		addPoint(branch, 1.0, 2.0, 4.0, 20.0, Math.PI / 2.0, 0.0);
+		addPoint(branch, 0.0, 0.0, 0.0, 10.0, Math.PI / 2, 0.0);
+		addPoint(branch, 1.0, 2.0, 4.0, 20.0, 0.0, Math.PI / 2.0);
 
 		FlightPoseProvider provider = FlightPoseProvider.fromFlightDataBranch(branch);
 		Vector3f midpoint = provider.getPosition(0.5);
@@ -74,9 +74,23 @@ class AnimationTest {
 		branch.setValue(FlightDataType.TYPE_ALTITUDE, 3.0);
 
 		Vector3f position = FlightPoseProvider.fromFlightDataBranch(branch).getPosition(0.0);
-		assertEquals(0.0f, position.x, EPSILON);
+		assertEquals(40.0f, position.x, EPSILON);
 		assertEquals(60.0f, position.y, EPSILON);
-		assertEquals(-40.0f, position.z, EPSILON);
+		assertEquals(0.0f, position.z, EPSILON);
+	}
+
+	@Test
+	void interpolatesHeadingAcrossNorthAndIntegratesRollRateFromLaunch() {
+		FlightDataBranch branch = new FlightDataBranch("Flight", FlightDataType.TYPE_TIME, FlightDataType.TYPE_ROLL_RATE);
+		addPoint(branch, 0, 0, 0, 0, 0, Math.toRadians(350));
+		branch.setValue(FlightDataType.TYPE_ROLL_RATE, 0);
+		addPoint(branch, 2, 0, 0, 0, 0, Math.toRadians(10));
+		branch.setValue(FlightDataType.TYPE_ROLL_RATE, 2);
+		var pose = FlightPoseProvider.fromFlightDataBranch(branch);
+		Vector3f direction = pose.getOrientation(1).transform(new Vector3f(0, 1, 0));
+		assertEquals(-1, direction.z, EPSILON);
+		assertEquals(0, direction.x, EPSILON);
+		assertEquals(2, pose.getRoll(2), EPSILON);
 	}
 
 	@Test

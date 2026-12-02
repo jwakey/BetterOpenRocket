@@ -174,6 +174,7 @@ public class GLScenePanel extends AWTGLCanvas implements HUDUpdateListener {
 	private volatile ApplicationPreferences listenedApplicationPreferences;
 	private final FrameExportQueue frameExportQueue = new FrameExportQueue();
 	private volatile Consumer<Scene3DOrchestrator> initializationHook;
+	private Consumer<Scene3DOrchestrator> framePreparation;
 	private volatile boolean panModeEnabled = false;
 	private final AtomicBoolean fatalRenderExceptionReported = new AtomicBoolean(false);
 	// Distinguishes a context that initialized and later failed from one that could
@@ -1017,6 +1018,9 @@ public class GLScenePanel extends AWTGLCanvas implements HUDUpdateListener {
 			int[] fbSize = getCurrentFramebufferSize();
 			glViewport(0, 0, fbSize[0], fbSize[1]);
 			scene3DOrchestrator.update();
+			if (framePreparation != null) {
+				framePreparation.accept(scene3DOrchestrator);
+			}
 
 			if (cameraIsMoving) {
 				markHudForUpdate();
@@ -1540,6 +1544,10 @@ public class GLScenePanel extends AWTGLCanvas implements HUDUpdateListener {
 			return;
 		}
 		requestRenderNow();
+	}
+
+	public void setFramePreparation(Consumer<Scene3DOrchestrator> preparation) {
+		this.framePreparation = preparation;
 	}
 
 	public void setInitializationHook(Consumer<Scene3DOrchestrator> initializationHook) {

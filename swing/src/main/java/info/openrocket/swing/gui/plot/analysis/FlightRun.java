@@ -2,6 +2,7 @@ package info.openrocket.swing.gui.plot.analysis;
 
 import info.openrocket.core.document.Simulation;
 import info.openrocket.core.rocketcomponent.FlightConfiguration;
+import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.simulation.FlightData;
 import info.openrocket.core.simulation.FlightDataBranch;
 import info.openrocket.core.simulation.FlightDataType;
@@ -12,6 +13,7 @@ import info.openrocket.core.simulation.FlightDataType;
  */
 final class FlightRun {
 	private final Simulation simulation;
+	private final Rocket frozenRocket;
 	private final FlightData frozenData;
 	private final String snapshotName;
 	private final String snapshotDetail;
@@ -19,7 +21,8 @@ final class FlightRun {
 
 
 	private FlightRun(Simulation simulation, FlightData frozenData, String snapshotName, String snapshotDetail,
-			int styleIndex) {
+			int styleIndex, Rocket frozenRocket) {
+		this.frozenRocket = frozenRocket;
 		this.simulation = simulation;
 		this.frozenData = frozenData;
 		this.snapshotName = snapshotName;
@@ -28,11 +31,19 @@ final class FlightRun {
 	}
 
 	static FlightRun live(Simulation simulation, int styleIndex) {
-		return new FlightRun(simulation, null, null, null, styleIndex);
+		return new FlightRun(simulation, null, null, null, styleIndex, null);
 	}
 
-	static FlightRun snapshot(String name, String detail, FlightData data, int styleIndex) {
-		return new FlightRun(null, data, name, detail, styleIndex);
+	static FlightRun snapshot(String name, String detail, FlightData data, int styleIndex, Rocket rocket) {
+		return new FlightRun(null, data, name, detail, styleIndex, rocket);
+	}
+
+	Rocket copyRocket() {
+		Rocket rocket = (isSnapshot() ? frozenRocket : simulation.getRocket()).copyWithOriginalID();
+		if (!isSnapshot()) {
+			rocket.setSelectedConfiguration(simulation.getFlightConfigurationId());
+		}
+		return rocket;
 	}
 
 	/** The simulation a live run follows, or null for a snapshot. */

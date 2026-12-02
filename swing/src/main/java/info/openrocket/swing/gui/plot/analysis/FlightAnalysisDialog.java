@@ -71,6 +71,9 @@ public class FlightAnalysisDialog extends JDialog {
 	private final JPanel ribbon = new JPanel(new FlowLayout(FlowLayout.LEADING, 3, 0));
 	private final JSlider slider = new JSlider(0, 10000, 0);
 	private final JLabel timeLabel = new JLabel();
+	private final JButton playback = new JButton(FlightPlaybackScene.label("Open"));
+	private FlightPlaybackDialog playbackDialog;
+	private boolean syncingPlayback;
 	private final DocumentChangeListener documentListener = event -> {
 		if (event instanceof SimulationChangeEvent) {
 			SwingUtilities.invokeLater(this::refreshAfterSimulation);
@@ -91,6 +94,23 @@ public class FlightAnalysisDialog extends JDialog {
 		top.add(presets);
 		top.add(previous);
 		top.add(next);
+		top.add(playback);
+		playback.addActionListener(e -> {
+			FlightRun run = pinned.getSelectedValue();
+			if (run == null || run.getBranch() == null) return;
+			try {
+				if (playbackDialog != null && playbackDialog.isDisplayable()) playbackDialog.dispose();
+				playbackDialog = new FlightPlaybackDialog(this, run, time, this::scrubFromPlayback);
+				playbackDialog.addWindowListener(new java.awt.event.WindowAdapter() {
+					@Override public void windowClosed(java.awt.event.WindowEvent event) {
+						if (event.getWindow() == playbackDialog) playbackDialog = null;
+					}
+				});
+				playbackDialog.setVisible(true);
+			} catch (IllegalArgumentException incompleteTrace) {
+				javax.swing.JOptionPane.showMessageDialog(this, FlightPlaybackScene.label("MissingPosition"));
+			}
+		});
 		content.add(top, "wrap");
 		previous.addActionListener(e -> stepEvent(false));
 		next.addActionListener(e -> stepEvent(true));
@@ -220,6 +240,7 @@ public class FlightAnalysisDialog extends JDialog {
 
 	@Override
 	public void dispose() {
+		if (playbackDialog != null && playbackDialog.isDisplayable()) playbackDialog.dispose();
 		document.removeDocumentChangeListener(documentListener);
 		super.dispose();
 	}
@@ -265,6 +286,7 @@ public class FlightAnalysisDialog extends JDialog {
 		FlightRun run = pinned.getSelectedValue();
 		freeze.setEnabled(run != null && !run.isSnapshot() && run.getBranch() != null);
 		remove.setEnabled(run != null);
+		playback.setEnabled(run != null && run.getBranch() != null && info.openrocket.swing.gui.figure3d.RocketFigure3d.is3dEnabled());
 	}
 
 	private void stepEvent(boolean forward) {
@@ -286,6 +308,19 @@ public class FlightAnalysisDialog extends JDialog {
 		}
 	}
 
+	private void scrubFromPlayback(double value) {
+		syncingPlayback = true;
+		try {
+			if (value > end && model.getPreset() != FlightAnalysisModel.Preset.WHOLE_FLIGHT) {
+				model.applyPreset(FlightAnalysisModel.Preset.WHOLE_FLIGHT);
+				refresh();
+			}
+			setTime(value);
+		} finally {
+			syncingPlayback = false;
+		}
+	}
+
 	private void setTime(double seconds) {
 		time = Math.max(0, Math.min(end, seconds));
 		refreshing = true;
@@ -293,6 +328,9 @@ public class FlightAnalysisDialog extends JDialog {
 		refreshing = false;
 		timeLabel.setText(UnitGroup.UNITS_SHORT_TIME.toStringUnit(time));
 		plots.moveCursor(time);
+		if (!syncingPlayback && playbackDialog != null && playbackDialog.isDisplayable()) {
+			playbackDialog.setTime(time, false);
+		}
 		if (!readings.types.isEmpty()) {
 			readings.fireTableRowsUpdated(0, readings.types.size() - 1);
 		}
