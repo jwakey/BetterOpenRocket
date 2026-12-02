@@ -4,7 +4,7 @@
 [![Download](https://img.shields.io/badge/download-latest%20build-1d5fc7)](https://github.com/jwakey/BetterOpenRocket/releases)
 [![Built on OpenRocket](https://img.shields.io/badge/built%20on-OpenRocket-16191d)](https://github.com/openrocket/openrocket)
 
-**OpenRocket, redesigned around one question: what does this change do to the flight?**
+**OpenRocket, but better**
 
 BetterOpenRocket is a redesigned desktop interface for [OpenRocket](https://github.com/openrocket/openrocket), the free model rocket simulator. The simulator, the physics and the `.ork` files are the same. The window around them is new. Every edit re-flies the rocket, every number tells you whether it is safe, and the tools you used to dig for in dialogs sit in four workspaces: **Design**, **Flight**, **Configurations** and **Site and dispersion**.
 
