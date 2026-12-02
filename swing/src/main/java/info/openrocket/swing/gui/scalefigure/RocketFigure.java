@@ -38,6 +38,9 @@ import info.openrocket.core.rocketcomponent.InstanceContext;
 import info.openrocket.core.rocketcomponent.MotorMount;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.rocketcomponent.RocketComponent;
+import info.openrocket.swing.gui.theme.WorkspaceStyle;
+import info.openrocket.core.rocketcomponent.MassObject;
+import info.openrocket.core.rocketcomponent.InternalComponent;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.BoundingBox;
 import info.openrocket.core.util.BugException;
@@ -89,6 +92,14 @@ public class RocketFigure extends AbstractScaleFigure {
 	final private Rocket rocket;
 	
 	private RocketComponent[] selection = new RocketComponent[0];
+
+	/** Whether to draw in the look of the workspace shell: a grid, dark outlines, a filled selection */
+	private boolean workspaceLook = false;
+	/** Whether to draw part names, a station axis and the selected part's sizes (workspace look only) */
+	private boolean drawDimensions = true;
+	/** Whether to draw the parts inside the body */
+	private boolean drawInternals = true;
+	private final DimensionsOverlay dimensions = new DimensionsOverlay(this);
 	
 	private RocketPanel.VIEW_TYPE currentViewType = RocketPanel.VIEW_TYPE.SideView;
 	
@@ -167,6 +178,39 @@ public class RocketFigure extends AbstractScaleFigure {
 		return selection;
 	}
 	
+	/**
+	 * Draw in the look of the main window's workspace shell: a light grid behind the rocket, parts without an
+	 * own color in dark and grey outlines, and the selected parts filled with the accent color.
+	 */
+	public void setWorkspaceLook(boolean workspaceLook) {
+		this.workspaceLook = workspaceLook;
+		repaint();
+	}
+
+	public boolean isWorkspaceLook() {
+		return workspaceLook;
+	}
+
+	public boolean isDrawDimensions() {
+		return drawDimensions;
+	}
+
+	/** Draw part names, a station axis and the selected part's sizes, in the workspace look. */
+	public void setDrawDimensions(boolean drawDimensions) {
+		this.drawDimensions = drawDimensions;
+		repaint();
+	}
+
+	public boolean isDrawInternals() {
+		return drawInternals;
+	}
+
+	/** Draw the parts inside the body, or only the outside of the rocket. */
+	public void setDrawInternals(boolean drawInternals) {
+		this.drawInternals = drawInternals;
+		repaint();
+	}
+
 	public void setSelection(RocketComponent[] selection) {
 		if (selection == null) {
 			this.selection = new RocketComponent[0];
@@ -282,6 +326,9 @@ public class RocketFigure extends AbstractScaleFigure {
 	public void paintComponent(Graphics g) {
 		super.paintComponent(g);
 		Graphics2D g2 = (Graphics2D) g;
+		if (workspaceLook) {
+			paintGrid(g2);
+		}
 		
 		AffineTransform baseTransform = g2.getTransform();
 
@@ -322,6 +369,9 @@ public class RocketFigure extends AbstractScaleFigure {
 			if (!c.isVisible()) {
 				continue;
 			}
+			if (!drawInternals && isInside(c)) {
+				continue;
+			}
 			boolean selected = false;
 			
 			// Check if component is in the selection
@@ -334,10 +384,23 @@ public class RocketFigure extends AbstractScaleFigure {
 			
 			// Set component color and line style
 			ORColor color = rcs.color;
-			if (color == null) {
-				color = ((SwingPreferences) Application.getPreferences()).getDefaultColor(c.getClass());
+			if (workspaceLook && color == null) {
+				g2.setColor(workspaceColor(c));
+			} else {
+				if (color == null) {
+					color = ((SwingPreferences) Application.getPreferences()).getDefaultColor(c.getClass());
+				}
+				g2.setColor(ColorConversion.toAwtColor(color));
 			}
-			g2.setColor(ColorConversion.toAwtColor(color));
+			if (workspaceLook && selected) {
+				java.awt.Color outline = g2.getColor();
+				g2.setColor(WorkspaceStyle.color(WorkspaceStyle.Keys.ACCENT_SOFT));
+				if (rcs.shape instanceof java.awt.geom.Path2D || rcs.shape instanceof java.awt.geom.RectangularShape
+						|| rcs.shape instanceof java.awt.geom.Area) {
+					g2.fill(rcs.shape);
+				}
+				g2.setColor(rcs.color == null ? WorkspaceStyle.color(WorkspaceStyle.Keys.ACCENT) : outline);
+			}
 			
 			LineStyle style = rcs.lineStyle;
 			if (style == null)
@@ -399,6 +462,9 @@ public class RocketFigure extends AbstractScaleFigure {
 
 		// Draw the overlays last, in figure pixels
 		g2.setTransform(baseTransform);
+		if (workspaceLook && drawDimensions) {
+			dimensions.paint(g2, 1.0, visibleRect);
+		}
 		for (FigureElement overlay : overlays) {
 			overlay.paint(g2, 1.0, visibleRect);
 		}
@@ -406,6 +472,47 @@ public class RocketFigure extends AbstractScaleFigure {
 		if (paintListener != null) {
 			paintListener.run();
 		}
+	}
+
+	/** Whether a part sits inside the body: internal structure, recovery and masses */
+	static boolean isInside(RocketComponent c) {
+		return c instanceof InternalComponent;
+	}
+
+	/** The outline color of a part without an own color, in the workspace look */
+	private static java.awt.Color workspaceColor(RocketComponent c) {
+		if (c instanceof MassObject) {
+			return WorkspaceStyle.color(WorkspaceStyle.Keys.MUTED);
+		}
+		if (c instanceof InternalComponent) {
+			return WorkspaceStyle.color(WorkspaceStyle.Keys.FAINT);
+		}
+		return WorkspaceStyle.color(WorkspaceStyle.Keys.INK);
+	}
+
+	/** Fill the visible area with the canvas color and a grid, as behind the mockups' drawing */
+	private void paintGrid(Graphics2D g2) {
+		Rectangle visible = getVisibleRect();
+		g2.setColor(WorkspaceStyle.color(WorkspaceStyle.Keys.CANVAS));
+		g2.fill(visible);
+		g2.setColor(WorkspaceStyle.color(WorkspaceStyle.Keys.GRID));
+		int step = WorkspaceStyle.px(24);
+		for (int x = visible.x - Math.floorMod(visible.x, step); x < visible.x + visible.width; x += step) {
+			g2.drawLine(x, visible.y, x, visible.y + visible.height);
+		}
+		for (int y = visible.y - Math.floorMod(visible.y, step); y < visible.y + visible.height; y += step) {
+			g2.drawLine(visible.x, y, visible.x + visible.width, y);
+		}
+	}
+
+	/** Returns the rocket drawn, for overlays. */
+	Rocket getRocketForOverlays() {
+		return rocket;
+	}
+
+	/** Returns the parts drawn, with their shapes in model coordinates, for overlays. */
+	java.util.List<RocketComponentShapes> getSideShapes() {
+		return new java.util.ArrayList<>(figureShapes_side);
 	}
 
 	/** Add something to draw over everything else, in figure pixels, such as handles on the selected part. */

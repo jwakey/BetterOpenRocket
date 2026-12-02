@@ -187,6 +187,11 @@ public class ViewRotationControl extends JPanel {
 	/**
 	 * Gets the rotation slider component
 	 */
+	/** Returns the spinner that shows and sets the rotation. */
+	public JSpinner getRotationSpinner() {
+		return spinner;
+	}
+
 	public BasicSlider getRotationSlider() {
 		return rotationSlider;
 	}
