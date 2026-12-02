@@ -16,6 +16,7 @@ import info.openrocket.core.rocketcomponent.AxialStage;
 import info.openrocket.core.rocketcomponent.ComponentChangeEvent;
 import info.openrocket.core.rocketcomponent.ComponentChangeListener;
 import info.openrocket.core.rocketcomponent.Rocket;
+import info.openrocket.core.rocketcomponent.FinSet;
 import info.openrocket.core.rocketcomponent.RocketComponent;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.BugException;
@@ -173,6 +174,9 @@ public class ComponentConfigDialog extends JDialog implements ComponentChangeLis
 		List<RocketComponent> listeners = component.getConfigListeners();
 		boolean isSameClass = component.checkAllClassesEqual(listeners);
 		if (!isSameClass) {
+			if (component instanceof FinSet && listeners.stream().allMatch(FinSet.class::isInstance)) {
+				return new SharedFinSetConfig(document, component, parent);
+			}
 			return new RocketComponentConfig(document, component, parent);
 		}
 

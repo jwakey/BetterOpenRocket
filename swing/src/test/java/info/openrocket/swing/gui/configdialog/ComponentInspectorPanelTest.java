@@ -58,6 +58,7 @@ import info.openrocket.core.l10n.DebugTranslator;
 import info.openrocket.core.l10n.Translator;
 import info.openrocket.core.plugin.PluginModule;
 import info.openrocket.core.startup.Application;
+import info.openrocket.core.unit.UnitGroup;
 import info.openrocket.core.util.TestRockets;
 import info.openrocket.swing.ServicesForTesting;
 import info.openrocket.swing.gui.components.CollapsiblePanel;
@@ -222,6 +223,81 @@ class ComponentInspectorPanelTest extends BaseTestCase {
 			assertFalse(inspector.isConfigListenersAttached());
 			first.setLength(0.4);
 			assertEquals(0.5, second.getLength(), 1e-9);
+		});
+	}
+
+	@Test
+	void mixedLengthsCommitTogetherAndUndoSeparately() throws Exception {
+		Rocket rocket = makeRocketWithTwoBodyTubes();
+		List<BodyTube> tubes = all(rocket, BodyTube.class);
+		tubes.get(0).setLength(0.1);
+		tubes.get(1).setLength(0.2);
+		OpenRocketDocument document = documentFor(rocket);
+		TreeSelectionModel selection = new DefaultTreeSelectionModel();
+		ComponentInspectorPanel inspector = createInspector(document, selection);
+		onEdt(() -> selection.setSelectionPaths(tubes.stream().map(ComponentTreeModel::makeTreePath)
+				.toArray(TreePath[]::new)));
+		flushEdt();
+		onEdt(() -> {
+			JSpinner length = (JSpinner) inspector.getConfigurator().focusElement;
+			var field = ((JSpinner.DefaultEditor) length.getEditor()).getTextField();
+			assertTrue(field.getText().contains("Mixed"));
+			press(length);
+			inspector.markUndoBoundary();
+			field.setText("invalid");
+			field.commitEdit();
+			assertEquals(0.2, tubes.get(1).getLength());
+			field.setText("30");
+			field.commitEdit();
+			assertEquals(UnitGroup.UNITS_LENGTH.getDefaultUnit().fromUnit(30), tubes.get(0).getLength(), 1e-9);
+			assertEquals(tubes.get(0).getLength(), tubes.get(1).getLength());
+			assertFalse(field.getText().contains("Mixed"));
+			document.undo();
+		});
+		flushEdt();
+		onEdt(() -> {
+			List<BodyTube> restored = all(document.getRocket(), BodyTube.class);
+			assertEquals(0.1, restored.get(0).getLength());
+			assertEquals(0.2, restored.get(1).getLength());
+			assertTrue(((JSpinner) inspector.getConfigurator().focusElement).getValue().toString().contains("Mixed"));
+		});
+		onEdt(document::redo);
+		flushEdt();
+		onEdt(() -> {
+			for (BodyTube tube : all(document.getRocket(), BodyTube.class)) {
+				assertEquals(UnitGroup.UNITS_LENGTH.getDefaultUnit().fromUnit(30), tube.getLength(), 1e-9);
+			}
+		});
+	}
+
+	@Test
+	void differentFinShapesCanShareTheFirstFinsCrossSection() throws Exception {
+		Rocket rocket = TestRockets.makeEstesAlphaIII();
+		FinSet firstFin = first(rocket, FinSet.class);
+		FinSet secondFin = new EllipticalFinSet();
+		firstFin.getParent().addChild(secondFin);
+		firstFin.setCrossSection(FinSet.CrossSection.SQUARE);
+		secondFin.setCrossSection(FinSet.CrossSection.ROUNDED);
+		TreeSelectionModel selection = new DefaultTreeSelectionModel();
+		OpenRocketDocument document = documentFor(rocket);
+		ComponentInspectorPanel inspector = createInspector(document, selection);
+		onEdt(() -> selection.setSelectionPaths(new TreePath[] {
+				ComponentTreeModel.makeTreePath(firstFin), ComponentTreeModel.makeTreePath(secondFin) }));
+		flushEdt();
+		onEdt(() -> {
+			assertEquals(SharedFinSetConfig.class, inspector.getConfigurator().getClass());
+			JComboBox<?> section = descendants(inspector.getConfigurator(), JComboBox.class).stream()
+					.filter(box -> box.getItemAt(0) instanceof FinSet.CrossSection).findFirst().orElseThrow();
+			assertNull(section.getSelectedItem());
+			press(section);
+			inspector.markUndoBoundary();
+			section.setSelectedItem(FinSet.CrossSection.SQUARE);
+			assertEquals(FinSet.CrossSection.SQUARE, secondFin.getCrossSection());
+			assertEquals(FinSet.CrossSection.SQUARE, section.getSelectedItem());
+			assertTrue(document.isUndoAvailable());
+			document.undo();
+			FinSet restored = (FinSet) document.getRocket().findComponent(secondFin.getID());
+			assertEquals(FinSet.CrossSection.ROUNDED, restored.getCrossSection());
 		});
 	}
 

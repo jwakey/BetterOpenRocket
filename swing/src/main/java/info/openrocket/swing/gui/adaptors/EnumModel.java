@@ -3,11 +3,15 @@ package info.openrocket.swing.gui.adaptors;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EventObject;
+import java.util.List;
+import java.util.function.Supplier;
 
 import javax.swing.AbstractListModel;
 import javax.swing.ComboBoxModel;
 import javax.swing.MutableComboBoxModel;
 
+import info.openrocket.core.rocketcomponent.RocketComponent;
+import info.openrocket.core.util.ChangeSource;
 import info.openrocket.core.util.Invalidatable;
 import info.openrocket.core.util.Reflection;
 import info.openrocket.core.util.StateChangeListener;
@@ -22,6 +26,8 @@ public class EnumModel<T extends Enum<T>> extends AbstractListModel<T>
 	private final String nullText;
 	
 	private final T[] values;
+	private final List<Supplier<Object>> peers;
+	private boolean mixed;
 	private T currentValue = null;
 	
 	ArrayList<T> displayedValues = new ArrayList<>();
@@ -54,6 +60,7 @@ public class EnumModel<T extends Enum<T>> extends AbstractListModel<T>
 						" not an enum type");
 			}
 			
+			peers = SelectionValues.peers(source, getM);
 			getMethod = new Reflection.Method(getM);
 			setMethod = new Reflection.Method(source.getClass().getMethod("set" + valueName,
 					enumClass));
@@ -70,6 +77,9 @@ public class EnumModel<T extends Enum<T>> extends AbstractListModel<T>
 		this.displayedValues.addAll(Arrays.asList(this.values));
 		this.nullText = nullText;
 		
+		if (!peers.isEmpty() && source instanceof ChangeSource changeSource) {
+			changeSource.addChangeListener(this);
+		}
 		stateChanged(null);  // Update current value
 	}
 
@@ -77,6 +87,9 @@ public class EnumModel<T extends Enum<T>> extends AbstractListModel<T>
 		
 	@Override
 	public Object getSelectedItem() {
+		if (mixed) {
+			return null;
+		}
 		if (currentValue==null)
 			return nullText;
 		return currentValue;
@@ -100,11 +113,17 @@ public class EnumModel<T extends Enum<T>> extends AbstractListModel<T>
 		}
 		
 		// Comparison with == ok, since both are enums
-		if (currentValue == item)
+		if (!mixed && currentValue == item)
 			return;
 		
 		this.currentValue = (T) item;
-		setMethod.invoke(source, item);
+		if (mixed) {
+			SelectionValues.applyMixedEdit((RocketComponent) source, () -> setMethod.invoke(source, item),
+					() -> peers.stream().anyMatch(peer -> peer.get() != item));
+			stateChanged(null);
+		} else {
+			setMethod.invoke(source, item);
+		}
 	}
 
 	@Override
@@ -129,7 +148,9 @@ public class EnumModel<T extends Enum<T>> extends AbstractListModel<T>
 		modelInvalidator.checkState(true);
 
 		T value = (T) getMethod.invoke(source);
-		if (value != currentValue) {
+		boolean different = peers.stream().anyMatch(peer -> peer.get() != value);
+		if (value != currentValue || mixed != different) {
+			mixed = different;
 			currentValue = value;
 			this.fireContentsChanged(this, 0, values.length);
 		}
