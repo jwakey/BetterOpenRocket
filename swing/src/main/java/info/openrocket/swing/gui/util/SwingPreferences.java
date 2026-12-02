@@ -766,7 +766,7 @@ public class SwingPreferences extends ApplicationPreferences {
 	}
 
 	public boolean isFlightResultsStripEnabled() {
-		return getBoolean("FlightResultsStrip", false);
+		return getBoolean("FlightResultsStrip", true);
 	}
 
 	public void setFlightResultsStripEnabled(boolean enabled) {

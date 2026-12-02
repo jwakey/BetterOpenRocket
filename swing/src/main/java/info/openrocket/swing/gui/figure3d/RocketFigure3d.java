@@ -580,6 +580,13 @@ public class RocketFigure3d extends JPanel implements SharedCanvasRenderSchedule
 		updateFigure();
 	}
 
+	/** Set whether the overlay paints the flight results, which the flight results strip may show instead. */
+	public void setShowFlightInformation(boolean show) {
+		markDirty();
+		rocketInfo.setShowFlightInformation(show);
+		requestRenderNow();
+	}
+
 	public void setShowWarnings(boolean showWarnings) {
 		markDirty();
 		hudPanel.setShowWarnings(showWarnings);
