@@ -1002,7 +1002,8 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 
 		JScrollPane scrollPane = new JScrollPane(commentTextArea);
 		scrollPane.setBorder(new ORScrollPaneBorder());
-		panel.add(scrollPane, "grow");
+		// The wrapping comment asks for no width of its own, so a long comment does not widen the panel
+		panel.add(scrollPane, "grow, w 10:10:max, hmin 60lp");
 		order.add(commentTextArea);
 		
 		return panel;
