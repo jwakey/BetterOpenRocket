@@ -1,0 +1,317 @@
+package info.openrocket.swing.gui.configdialog;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
+
+import java.awt.Component;
+import java.awt.GraphicsEnvironment;
+import java.awt.event.MouseEvent;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+
+import javax.swing.JButton;
+import javax.swing.JFrame;
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
+import javax.swing.tree.DefaultTreeSelectionModel;
+import javax.swing.tree.TreePath;
+import javax.swing.tree.TreeSelectionModel;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.google.inject.AbstractModule;
+import com.google.inject.Guice;
+import com.google.inject.util.Modules;
+
+import info.openrocket.core.database.ComponentPresetDao;
+import info.openrocket.core.database.ComponentPresetDatabase;
+import info.openrocket.core.document.OpenRocketDocument;
+import info.openrocket.core.document.OpenRocketDocumentFactory;
+import info.openrocket.core.rocketcomponent.AxialStage;
+import info.openrocket.core.rocketcomponent.BodyTube;
+import info.openrocket.core.rocketcomponent.EllipticalFinSet;
+import info.openrocket.core.rocketcomponent.NoseCone;
+import info.openrocket.core.rocketcomponent.RailButton;
+import info.openrocket.core.rocketcomponent.Rocket;
+import info.openrocket.core.rocketcomponent.RocketComponent;
+import info.openrocket.core.rocketcomponent.Streamer;
+import info.openrocket.core.rocketcomponent.TubeFinSet;
+import info.openrocket.core.l10n.DebugTranslator;
+import info.openrocket.core.l10n.Translator;
+import info.openrocket.core.plugin.PluginModule;
+import info.openrocket.core.startup.Application;
+import info.openrocket.core.util.TestRockets;
+import info.openrocket.swing.ServicesForTesting;
+import info.openrocket.swing.gui.main.componenttree.ComponentTreeModel;
+import info.openrocket.swing.gui.watcher.WatchService;
+import info.openrocket.swing.gui.watcher.WatchServiceImpl;
+import info.openrocket.swing.util.BaseTestCase;
+
+/**
+ * Tests the docked component inspector: which panel it shows, undo per field, and multi-component edits.
+ * The inspector runs on the event dispatch thread, so each test drives it there.
+ */
+class ComponentInspectorPanelTest extends BaseTestCase {
+
+	private final List<ComponentInspectorPanel> inspectors = new ArrayList<>();
+	private final List<JFrame> frames = new ArrayList<>();
+
+	@BeforeAll
+	static void bindEmptyPartsLibrary() {
+		// The panels list parts library presets and can watch decal files, so they need these services
+		Application.setInjector(Guice.createInjector(Modules.override(new ServicesForTesting()).with(new AbstractModule() {
+			@Override
+			protected void configure() {
+				bind(Translator.class).toInstance(new DebugTranslator(null));
+				bind(ComponentPresetDao.class).toInstance(new ComponentPresetDatabase());
+				bind(WatchService.class).to(WatchServiceImpl.class);
+			}
+		}), new PluginModule()));
+	}
+
+	@BeforeEach
+	void requireDisplay() {
+		// The configuration panels are Swing components that need a display
+		assumeFalse(GraphicsEnvironment.isHeadless());
+	}
+
+	@AfterEach
+	void disposeInspectors() throws Exception {
+		onEdt(() -> {
+			inspectors.forEach(ComponentInspectorPanel::dispose);
+			frames.forEach(JFrame::dispose);
+		});
+	}
+
+	@Test
+	void showsTheDedicatedPanelForEveryComponentType() throws Exception {
+		List<Rocket> rockets = List.of(TestRockets.makeEstesAlphaIII(), TestRockets.makeFalcon9Heavy(),
+				TestRockets.makeBigBlue(), TestRockets.makeIsoHaisu(), TestRockets.makeClusterPods(),
+				makeRocketWithRemainingTypes());
+
+		for (Rocket rocket : rockets) {
+			OpenRocketDocument document = documentFor(rocket);
+			TreeSelectionModel selection = new DefaultTreeSelectionModel();
+			ComponentInspectorPanel inspector = createInspector(document, selection);
+
+			Iterator<RocketComponent> iterator = rocket.iterator(true);
+			while (iterator.hasNext()) {
+				RocketComponent c = iterator.next();
+				onEdt(() -> selection.setSelectionPath(ComponentTreeModel.makeTreePath(c)));
+				flushEdt();
+				onEdt(() -> {
+					RocketComponentConfig configurator = inspector.getConfigurator();
+					assertNotNull(configurator, c.getComponentName());
+					assertSame(c, inspector.getComponent());
+					assertNotSame(RocketComponentConfig.class, configurator.getClass(),
+							"No dedicated panel for " + c.getClass().getSimpleName());
+					assertTrue(configurator.isDocked());
+					assertFalse(configurator.okButton.isVisible(), "OK button shown when docked");
+					assertFalse(configurator.cancelButton.isVisible(), "Cancel button shown when docked");
+				});
+			}
+		}
+	}
+
+	@Test
+	void showsNothingWithoutSelection() throws Exception {
+		OpenRocketDocument document = documentFor(TestRockets.makeEstesAlphaIII());
+		ComponentInspectorPanel inspector = createInspector(document, new DefaultTreeSelectionModel());
+		flushEdt();
+		onEdt(() -> {
+			assertNull(inspector.getConfigurator());
+			assertNull(inspector.getComponent());
+		});
+	}
+
+	@Test
+	void eachFieldVisitIsOneUndoStepAndUndoKeepsTheComponentShown() throws Exception {
+		Rocket rocket = TestRockets.makeEstesAlphaIII();
+		OpenRocketDocument document = documentFor(rocket);
+		BodyTube tube = first(rocket, BodyTube.class);
+		double length = tube.getLength();
+		double radius = tube.getOuterRadius();
+
+		TreeSelectionModel selection = new DefaultTreeSelectionModel();
+		ComponentInspectorPanel inspector = createInspector(document, selection);
+		onEdt(() -> selection.setSelectionPath(ComponentTreeModel.makeTreePath(tube)));
+		flushEdt();
+
+		// Edit two fields, as if the user moved from the length field to the radius field
+		onEdt(() -> {
+			inspector.markUndoBoundary();
+			tube.setLength(length + 0.1);
+			inspector.markUndoBoundary();
+			tube.setOuterRadius(radius + 0.01);
+		});
+
+		onEdt(document::undo);
+		flushEdt();
+		onEdt(() -> {
+			BodyTube restored = (BodyTube) document.getRocket().findComponent(tube.getID());
+			assertEquals(length + 0.1, restored.getLength(), 1e-9, "First undo should keep the length edit");
+			assertEquals(radius, restored.getOuterRadius(), 1e-9, "First undo should revert the radius edit");
+			assertSame(restored, inspector.getComponent(), "Inspector should show the restored component");
+		});
+
+		onEdt(document::undo);
+		flushEdt();
+		onEdt(() -> {
+			BodyTube restored = (BodyTube) document.getRocket().findComponent(tube.getID());
+			assertEquals(length, restored.getLength(), 1e-9, "Second undo should revert the length edit");
+			assertSame(restored, inspector.getComponent());
+		});
+	}
+
+	@Test
+	void sameTypeSelectionIsEditedTogetherOnlyWhileWorkingInTheInspector() throws Exception {
+		Rocket rocket = makeRocketWithTwoBodyTubes();
+		OpenRocketDocument document = documentFor(rocket);
+		List<BodyTube> tubes = all(rocket, BodyTube.class);
+		BodyTube first = tubes.get(0);
+		BodyTube second = tubes.get(1);
+
+		TreeSelectionModel selection = new DefaultTreeSelectionModel();
+		ComponentInspectorPanel inspector = createInspector(document, selection);
+		JButton outside = new JButton();
+		JFrame frame = new JFrame();
+		frames.add(frame);
+		onEdt(() -> {
+			JPanel content = new JPanel();
+			content.add(outside);
+			content.add(inspector);
+			frame.setContentPane(content);
+			selection.setSelectionPaths(new TreePath[] {
+					ComponentTreeModel.makeTreePath(first), ComponentTreeModel.makeTreePath(second) });
+		});
+		flushEdt();
+
+		onEdt(() -> {
+			assertEquals(BodyTubeConfig.class, inspector.getConfigurator().getClass());
+			assertSame(first, inspector.getComponent());
+			assertFalse(inspector.isConfigListenersAttached(), "Not working in the inspector yet");
+
+			// Working in the inspector edits both tubes
+			press(inspector.getConfigurator());
+			assertTrue(inspector.isConfigListenersAttached());
+			first.setLength(0.5);
+			assertEquals(0.5, second.getLength(), 1e-9);
+
+			// An action started elsewhere in the window must not be repeated on the other tube
+			press(outside);
+			assertFalse(inspector.isConfigListenersAttached());
+			first.setLength(0.4);
+			assertEquals(0.5, second.getLength(), 1e-9);
+		});
+	}
+
+	@Test
+	void mixedTypeSelectionShowsTheCommonPanel() throws Exception {
+		Rocket rocket = TestRockets.makeEstesAlphaIII();
+		OpenRocketDocument document = documentFor(rocket);
+		TreeSelectionModel selection = new DefaultTreeSelectionModel();
+		ComponentInspectorPanel inspector = createInspector(document, selection);
+		onEdt(() -> selection.setSelectionPaths(new TreePath[] {
+				ComponentTreeModel.makeTreePath(first(rocket, NoseCone.class)),
+				ComponentTreeModel.makeTreePath(first(rocket, BodyTube.class)) }));
+		flushEdt();
+
+		onEdt(() -> assertEquals(RocketComponentConfig.class, inspector.getConfigurator().getClass()));
+	}
+
+	private ComponentInspectorPanel createInspector(OpenRocketDocument document, TreeSelectionModel selection)
+			throws Exception {
+		ComponentInspectorPanel[] result = new ComponentInspectorPanel[1];
+		onEdt(() -> result[0] = new ComponentInspectorPanel(document, selection));
+		inspectors.add(result[0]);
+		return result[0];
+	}
+
+	private static OpenRocketDocument documentFor(Rocket rocket) {
+		OpenRocketDocument document = OpenRocketDocumentFactory.createDocumentFromRocket(rocket);
+		document.clearUndo();
+		return document;
+	}
+
+	/** A rocket with the component types that the test rockets lack */
+	private static Rocket makeRocketWithRemainingTypes() {
+		Rocket rocket = TestRockets.makeEstesAlphaIII();
+		BodyTube tube = first(rocket, BodyTube.class);
+		tube.addChild(new TubeFinSet());
+		tube.addChild(new EllipticalFinSet());
+		tube.addChild(new RailButton());
+		tube.addChild(new Streamer());
+		return rocket;
+	}
+
+	private static Rocket makeRocketWithTwoBodyTubes() {
+		Rocket rocket = new Rocket();
+		AxialStage stage = new AxialStage();
+		rocket.addChild(stage);
+		stage.addChild(new NoseCone());
+		stage.addChild(new BodyTube());
+		stage.addChild(new BodyTube());
+		return rocket;
+	}
+
+	private static <T extends RocketComponent> T first(Rocket rocket, Class<T> type) {
+		return all(rocket, type).get(0);
+	}
+
+	private static <T extends RocketComponent> List<T> all(Rocket rocket, Class<T> type) {
+		List<T> result = new ArrayList<>();
+		Iterator<RocketComponent> iterator = rocket.iterator(false);
+		while (iterator.hasNext()) {
+			RocketComponent c = iterator.next();
+			if (type.isInstance(c)) {
+				result.add(type.cast(c));
+			}
+		}
+		return result;
+	}
+
+	private static void press(Component c) {
+		c.dispatchEvent(new MouseEvent(c, MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(), 0, 1, 1, 1, false,
+				MouseEvent.BUTTON1));
+	}
+
+	private interface EdtTask {
+		void run() throws Exception;
+	}
+
+	private static void onEdt(EdtTask task) throws Exception {
+		Exception[] failure = new Exception[1];
+		Error[] error = new Error[1];
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				task.run();
+			} catch (Exception e) {
+				failure[0] = e;
+			} catch (Error e) {
+				error[0] = e;
+			}
+		});
+		if (failure[0] != null) {
+			throw failure[0];
+		}
+		if (error[0] != null) {
+			throw error[0];
+		}
+	}
+
+	/** Let the rebuilds and undo steps that the inspector scheduled on the event queue run */
+	private static void flushEdt() throws Exception {
+		onEdt(() -> { });
+		onEdt(() -> { });
+	}
+}

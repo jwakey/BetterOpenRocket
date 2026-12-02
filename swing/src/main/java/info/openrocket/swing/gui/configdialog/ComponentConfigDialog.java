@@ -157,17 +157,30 @@ public class ComponentConfigDialog extends JDialog implements ComponentChangeLis
 	 * Return the configurator panel of the current component.
 	 */
 	private RocketComponentConfig getDialogContents() {
+		return createConfigPanel(document, component, this);
+	}
+
+	/**
+	 * Create the configuration panel for a component, and for its config listeners if it has any.
+	 *
+	 * @param document	the document the component belongs to.
+	 * @param component	the component to configure.
+	 * @param parent	the dialog that hosts the panel, or null if the panel is docked in the main window.
+	 * @return the configuration panel.
+	 */
+	static RocketComponentConfig createConfigPanel(OpenRocketDocument document, RocketComponent component,
+			JDialog parent) {
 		List<RocketComponent> listeners = component.getConfigListeners();
 		boolean isSameClass = component.checkAllClassesEqual(listeners);
 		if (!isSameClass) {
-			return new RocketComponentConfig(document, component, this);
+			return new RocketComponentConfig(document, component, parent);
 		}
 
 		Constructor<? extends RocketComponentConfig> constructor =
 				findDialogContentsConstructor(component);
 		if (constructor != null) {
 			try {
-				return constructor.newInstance(document, component, this);
+				return constructor.newInstance(document, component, parent);
 			} catch (InstantiationException | IllegalAccessException e) {
 				throw new BugException("BUG in constructor reflection", e);
 			} catch (InvocationTargetException e) {
@@ -253,6 +266,12 @@ public class ComponentConfigDialog extends JDialog implements ComponentChangeLis
 	 * @param isNewComponent	whether the component is just created, or has already been created and is being edited
 	 */
 	public static void showDialog(Window parent, OpenRocketDocument document, RocketComponent component, boolean rememberPreviousTab, boolean isNewComponent) {
+		ComponentInspectorPanel inspector = findInspector(component);
+		if (inspector != null) {
+			inspector.showComponent(component, isNewComponent);
+			return;
+		}
+
 		if (dialog != null) {
 			// Don't remember the previous tab for rockets or stages, because this will leave you in the override tab for
 			// the next component, which is generally not what you want.
@@ -324,13 +343,30 @@ public class ComponentConfigDialog extends JDialog implements ComponentChangeLis
 	}
 
 	static void showDialog(RocketComponent component, boolean rememberPreviousTab) {
+		ComponentInspectorPanel inspector = findInspector(component);
+		if (inspector != null) {
+			inspector.showComponent(component, false);
+			return;
+		}
 		showDialog(dialog.parent, dialog.document, component, rememberPreviousTab);
 	}
 
 
 	/* package */
 	static void showDialog(RocketComponent component) {
-		showDialog(dialog.parent, dialog.document, component, true);
+		showDialog(component, true);
+	}
+
+	/**
+	 * Returns the docked inspector of the window that shows the component's rocket, or null if components are
+	 * edited in this dialog instead.
+	 */
+	private static ComponentInspectorPanel findInspector(RocketComponent component) {
+		if (!(component.getRoot() instanceof Rocket rocket)) {
+			return null;
+		}
+		BasicFrame frame = BasicFrame.findFrame(rocket);
+		return frame != null ? frame.getComponentInspector() : null;
 	}
 
 	/**

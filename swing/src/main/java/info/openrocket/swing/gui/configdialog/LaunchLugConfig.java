@@ -148,7 +148,7 @@ public class LaunchLugConfig extends RocketComponentConfig {
 		order.add(cancelButton);
 		order.add(okButton);
 		CustomFocusTraversalPolicy policy = new CustomFocusTraversalPolicy(order);
-		parent.setFocusTraversalPolicy(policy);
+		applyFocusTraversalPolicy(policy);
 	}
 	
 	@Override

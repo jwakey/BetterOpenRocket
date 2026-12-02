@@ -124,7 +124,7 @@ public class FreeformFinSetConfig extends FinSetConfig {
 		order.add(cancelButton);
 		order.add(okButton);
 		CustomFocusTraversalPolicy policy = new CustomFocusTraversalPolicy(order);
-		parent.setFocusTraversalPolicy(policy);
+		applyFocusTraversalPolicy(policy);
 	}
 	
 	

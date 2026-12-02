@@ -159,7 +159,9 @@ public class RocketConfig extends RocketComponentConfig {
 		SwingUtilities.invokeLater(() -> {
 			this.revalidate();
 			this.repaint();
-			parent.pack();
+			if (parent != null) {
+				parent.pack();
+			}
 		});
 	}
 
