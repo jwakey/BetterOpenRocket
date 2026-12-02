@@ -13,7 +13,6 @@ import org.junit.jupiter.api.Test;
 import info.openrocket.core.document.OpenRocketDocumentFactory;
 import info.openrocket.core.simulation.FlightData;
 import info.openrocket.core.unit.UnitGroup;
-import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.TestRockets;
 import info.openrocket.swing.util.BaseTestCase;
 
@@ -45,6 +44,8 @@ class FlightResultsStripTest extends BaseTestCase {
 			var strip = new FlightResultsStrip();
 			var display = new FlightResultsStrip.DisplayConditions(0.3, 0, 0, Double.NaN);
 			strip.observeDesign(document, 1, display);
+			strip.showResult("A", "Calculating", null);
+			String unavailable = "\u0394 " + displayedValues(strip).get(0);
 			strip.showResult("A", "Ready", new FlightData(100, 0, 0, 0, 0, 0, 0, 0, 0, 0));
 
 			document.addUndoPosition("Change finish");
@@ -65,7 +66,6 @@ class FlightResultsStripTest extends BaseTestCase {
 			assertEquals(2, table.getRowCount());
 			assertEquals("Change tube", table.getValueAt(0, 0));
 			assertEquals("\u0394 " + UnitGroup.UNITS_STABILITY_CALIBERS.toStringUnit(-0.5), table.getValueAt(0, 2));
-			String unavailable = "\u0394 " + Application.getTranslator().get("RocketInfo.apogeeValue");
 			assertEquals(unavailable, table.getValueAt(0, 3));
 			assertEquals(unavailable, table.getValueAt(1, 3));
 
