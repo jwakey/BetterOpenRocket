@@ -22,7 +22,7 @@ Shared state for any agent working on the overhaul. Read this, `AGENTS.md`, `CON
 - Swing tests that build config panels need `ComponentPresetDao` and `WatchService` bound; see `ComponentInspectorPanelTest`.
 - Translators are captured in static fields when a class loads, and swing tests share one JVM, so assert on l10n keys or behaviour rather than English text.
 
-## Handoff (written 2026-12-02 by Claude Opus 5.5, read this first)
+## Handoff (updated 2026-12-02, read this first)
 
 ### Faster way of working (approved by Joe on 2026-12-02)
 
@@ -41,16 +41,26 @@ Step 4 merged in [#12](https://github.com/jwakey/BetterOpenRocket/pull/12) as `b
 
 Step 5 merged in [#13](https://github.com/jwakey/BetterOpenRocket/pull/13) as `2bfd641e6`. Twenty-one targeted tests passed. The Windows app check dragged a launch lug onto the body tube and used Ctrl+K to find fins, inspect compatibility alternatives and select the existing fin set.
 
-### As of the Step 5 merge
+### Flights workspace, analysis and recovery
 
-Work has resumed in parallel. BOR-06 contains the configuration matrix and named sites. BOR-07 is integrating its docked motor picker with the matrix. BOR-08 holds flight analysis PR #14. BOR-09 contains the field boundary and recovery dispersion results. BOR-10 builds playback on Step 8. Merge the outstanding steps in numerical order on the fork.
+Steps 6 through 9 are on the integration branch. The Flights matrix fills the design window and restores the drawing and inspector on exit. The Windows app check verified a configuration's apogee against its stored simulation, assigned a named launch site, and switched to the simulations tab. Site names use an optional simulation XML element. The matrix applies shared site changes to the selected simulation and flights assigned to that name. Other variants of the same configuration keep their conditions.
+
+The motor catalogue docks beside the matrix. The Windows check added a sixth configuration with its own motor and launch settings. The Comparison tab overlaid the installed and selected catalogue thrust curves and plotted five completed flights by rail exit speed and apogee. Two Step 7 requirements remain outstanding: automatic simulations across the candidate catalogue, and filtering/counting candidates by predicted flight limits. The shipped comparison uses recorded flights.
+
+The Windows flight-analysis check opened a saved run from the simulations table and the matrix, froze a snapshot, stepped to an event, scrubbed the linked plots, added a variable and unpinned a run. The stacked plots use the primary flight branch. In the Monte Carlo results window, drawing a polygon around four of eight landings reported 50.0%. The apogee histogram, percentile table, cancellation and clearing were checked. Field boundaries last for the open design session.
+
+### Playback and final verification
+
+Playback merged in [#18](https://github.com/jwakey/BetterOpenRocket/pull/18). Windows app checks exercised single-stage and two-stage recordings, linked scrubbing, event stepping, camera keyframes and all three rendering styles. The final check passed after correcting the end-of-stage readout and preserving the playback framing on resize.
+
+The final core Java and tests passed all 1,765 tests with `gradlew.bat core:cleanTest core:test`. The full Windows Swing run included live OpenGL and passed 594 of 596 cases, skipped one platform font case and failed one outdated motor-picker test fixture. The corrected fixture passed with the playback and analysis tests in an 11-test focused rerun. The final playback display adjustments were checked in the app. Linux and macOS interaction remain unverified. The main BetterOpenRocket checkout is on `ui-overhaul`. The outstanding Step 7 forecast requirements are listed above.
 
 ### Notes for whoever continues
 
 - `Simulation.duplicateSimulation(rocket)` keeps the document as a listener, so running the copy marks the design as changed and fires events from the worker. Use `duplicateForIndependentSimulation()` for background runs.
 - Taller fins can lower the margin when the fins are heavy; test against calculators, not assumed signs.
 - App checks on Windows: copy an example .ork to a path without spaces and run `gradlew.bat run --args=<path>`. Helper scripts `tools\shot.ps1` and `tools\ui.ps1` are in `C:\Users\the_w\AppData\Local\Temp\claude\f30da7af1dcedc8f\64f08094-748b-4c62-a019-b8b84820e206\scratchpad`, if that folder still exists. `ui.ps1 -Actions "click:x,y;dclick:x,y;wheel:x,y,n;down:x,y;move:x,y;up;keys:...;wait:s;shot:path" -TitleMatch <title>`; coordinates are window-relative.
-- Worktrees beside the repo: `BOR-01b`, `BOR-02d` (merged, removable), `BOR-03` (3c), `BOR-04` (Step 4), `BOR-05` (Step 5), `BOR-08` (Step 8), `BOR-progress` (detached, for editing this file).
+- `BetterOpenRocket` is the main checkout. The merged step worktrees are BOR-02d and BOR-03 through BOR-10. The shipped Step 7 branch is `ui/07-catalogue-dock`. `BOR-progress` is used for the handoff. Check `git worktree list` for current branch locations.
 
 ## Status
 
@@ -69,11 +79,11 @@ Work has resumed in parallel. BOR-06 contains the configuration matrix and named
 | 3c Sensitivity per +1 mm | `ui/03c-sensitivity` (pushed) | [#11](https://github.com/jwakey/BetterOpenRocket/pull/11) | Merged as `e87bda163`. |
 | 4 Direct manipulation | `ui/04a-drag-handles` | [#12](https://github.com/jwakey/BetterOpenRocket/pull/12) | Merged. |
 | 5 Command bar | `ui/05-command-bar` | [#13](https://github.com/jwakey/BetterOpenRocket/pull/13) | Merged. |
-| 6 Configuration matrix | `ui/06-configuration-matrix` | | In verification. |
-| 7 Motor picker | `ui/07-motor-picker` | | In verification. |
-| 8 Flight analysis | `ui/08-flight-analysis` | [#14](https://github.com/jwakey/BetterOpenRocket/pull/14) | Verified separately, pending integration. |
-| 9 Site and dispersion | `ui/09-site-dispersion` | | Verified separately, pending integration. |
-| 10 Flight playback | BOR-10 | | In development. |
+| 6 Configuration matrix | `ui/06-configuration-matrix` | [#16](https://github.com/jwakey/BetterOpenRocket/pull/16) | Merged as `44d07021c`. |
+| 7 Motor picker | `ui/07-catalogue-dock` | [#17](https://github.com/jwakey/BetterOpenRocket/pull/17) | Dock, curves and saved-flight comparisons merged as `7d921bbe3`. Two candidate forecast requirements remain open. |
+| 8 Flight analysis | `ui/08-flight-analysis` | [#14](https://github.com/jwakey/BetterOpenRocket/pull/14) | Merged as `b5f6d65b3`. |
+| 9 Site and dispersion | `ui/09-site-dispersion` | [#15](https://github.com/jwakey/BetterOpenRocket/pull/15) | Merged as `67a406fcc`. |
+| 10 Flight playback | `ui/10-flight-playback` | [#18](https://github.com/jwakey/BetterOpenRocket/pull/18) | Merged as `f9dbed13b`. |
 
 ### 1b implementation and verification
 
