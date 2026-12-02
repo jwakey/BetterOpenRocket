@@ -139,6 +139,30 @@ public final class WorkspaceSnapshot {
 			});
 			System.out.println("Wrote " + new File(out, name + ".png").getAbsolutePath());
 		}
+		if (only != null && only.toUpperCase().contains("PICKER")) {
+			// The motor picker of the selected configuration's first mount, once its candidates have flown
+			SwingUtilities.invokeAndWait(() -> {
+				var config = document.getSelectedConfiguration();
+				java.util.List<info.openrocket.core.rocketcomponent.MotorMount> mounts = new java.util.ArrayList<>();
+				for (RocketComponent c : config.getActiveComponents()) {
+					if (c instanceof info.openrocket.core.rocketcomponent.MotorMount mount && mount.isMotorMount()) {
+						mounts.add(mount);
+						break;
+					}
+				}
+				frame[0].showMotorPicker(config.getId(), mounts);
+				frame[0].validate();
+			});
+			Thread.sleep(settle + 4000);
+			SwingUtilities.invokeAndWait(() -> {
+				try {
+					write(frame[0], new File(out, "picker.png"), new File(out, "picker.txt"));
+				} catch (Exception e) {
+					throw new RuntimeException(e);
+				}
+			});
+			System.out.println("Wrote " + new File(out, "picker.png").getAbsolutePath());
+		}
 		SwingUtilities.invokeAndWait(() -> frame[0].dispose());
 	}
 
