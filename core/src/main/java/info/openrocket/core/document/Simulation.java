@@ -146,6 +146,7 @@ public class Simulation implements ChangeSource, Cloneable {
 	FlightConfigurationId configId = FlightConfigurationId.ERROR_FCID;
 	
 	private String name = "";
+	private String launchSiteName = "";
 	
 	private Status status;
 	
@@ -404,6 +405,19 @@ public class Simulation implements ChangeSource, Cloneable {
 		return name;
 	}
 	
+	public String getLaunchSiteName() {
+		mutex.verify();
+		return launchSiteName;
+	}
+
+	public void setLaunchSiteName(String name) {
+		String value = name == null ? "" : name.strip();
+		if (!launchSiteName.equals(value)) {
+			launchSiteName = value;
+			fireChangeEvent();
+		}
+	}
+
 	/**
 	 * Set the user-defined name of the simulation.  Setting the name to
 	 * null yields an empty name.
@@ -695,6 +709,7 @@ public class Simulation implements ChangeSource, Cloneable {
 
 			clone.mutex = SafetyMutex.newInstance();
 			clone.name = this.name;
+			clone.launchSiteName = this.launchSiteName;
 			clone.configId = this.configId;
 			clone.simulatedConfigurationDescription = this.simulatedConfigurationDescription;
 			clone.simulatedConfigurationModID = this.simulatedConfigurationModID;
@@ -740,6 +755,7 @@ public class Simulation implements ChangeSource, Cloneable {
 
 			clone.mutex = SafetyMutex.newInstance();
 			clone.name = this.name;
+			clone.launchSiteName = this.launchSiteName;
 			clone.configId = this.configId;
 			clone.simulatedConfigurationDescription = this.simulatedConfigurationDescription;
 			clone.simulatedConfigurationModID = this.simulatedConfigurationModID;
@@ -775,6 +791,7 @@ public class Simulation implements ChangeSource, Cloneable {
 		mutex.lock("loadFrom");
 		try {
 			this.name = simulation.name;
+			this.launchSiteName = simulation.launchSiteName;
 			this.configId = simulation.configId;
 			this.simulatedConfigurationDescription = simulation.simulatedConfigurationDescription;
 			this.simulatedConfigurationModID = simulation.simulatedConfigurationModID;
@@ -817,6 +834,7 @@ public class Simulation implements ChangeSource, Cloneable {
 		try {
 			final Simulation newSim = new Simulation(this.document, newRocket);
 			newSim.name = this.name;
+			newSim.launchSiteName = this.launchSiteName;
 			newSim.configId = this.configId;
 			newSim.options.copyConditionsFrom(this.options);
 			newSim.landingDispersionSettings = this.landingDispersionSettings;
@@ -854,6 +872,7 @@ public class Simulation implements ChangeSource, Cloneable {
 		try {
 			final Simulation copy = new Simulation(null, this.rocket.copyWithOriginalID());
 			copy.name = this.name;
+			copy.launchSiteName = this.launchSiteName;
 			copy.configId = this.configId;
 			// A full options clone, not copyConditionsFrom: the latter copies only the
 			// launch conditions, leaving the rest of the copy on preference defaults.
@@ -911,6 +930,7 @@ public class Simulation implements ChangeSource, Cloneable {
 		other.mutex.verify();
 
 		return Objects.equals(this.name, other.name) &&
+				Objects.equals(this.launchSiteName, other.launchSiteName) &&
 				Objects.equals(this.configId, other.configId) &&
 				Objects.equals(this.options, other.options) &&
 				Objects.equals(this.landingDispersionSettings, other.landingDispersionSettings) &&
