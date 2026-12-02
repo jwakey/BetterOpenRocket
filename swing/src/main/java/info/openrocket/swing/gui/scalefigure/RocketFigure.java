@@ -67,7 +67,7 @@ import info.openrocket.swing.gui.util.SwingPreferences;
 @SuppressWarnings("serial")
 public class RocketFigure extends AbstractScaleFigure {
 	private Runnable paintListener = null;
-	private FigureElement overlay = null;
+	private final List<FigureElement> overlays = new ArrayList<>();
 
 
     private final static Logger log = LoggerFactory.getLogger(FinPointFigure.class);
@@ -382,9 +382,9 @@ public class RocketFigure extends AbstractScaleFigure {
 			}
 		}
 
-		// Draw the overlay last, in figure pixels
-		if (overlay != null) {
-			g2.setTransform(baseTransform);
+		// Draw the overlays last, in figure pixels
+		g2.setTransform(baseTransform);
+		for (FigureElement overlay : overlays) {
 			overlay.paint(g2, 1.0, visibleRect);
 		}
 
@@ -393,9 +393,9 @@ public class RocketFigure extends AbstractScaleFigure {
 		}
 	}
 
-	/** Set something to draw over everything else, in figure pixels, such as handles on the selected part. */
-	public void setOverlay(FigureElement overlay) {
-		this.overlay = overlay;
+	/** Add something to draw over everything else, in figure pixels, such as handles on the selected part. */
+	public void addOverlay(FigureElement overlay) {
+		overlays.add(overlay);
 		repaint();
 	}
 

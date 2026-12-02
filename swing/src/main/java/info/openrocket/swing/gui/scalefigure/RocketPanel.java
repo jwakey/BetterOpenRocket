@@ -280,6 +280,8 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 	/** Drag handles on the selected part, or null when turned off in the preferences */
 	private ShapeHandles shapeHandles = null;
 	private Cursor shapeHandleCursor = null;
+	/** "+" marks at body joints, or null when turned off with the handles */
+	private InsertPoints insertPoints = null;
 	private ContributionData contributionData = ContributionData.EMPTY;
 	private final List<Runnable> contributionListeners = new ArrayList<>();
 
@@ -356,7 +358,11 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		figure = new RocketFigure(rkt);
 		if (basicFrame != null && ((SwingPreferences) Application.getPreferences()).isShapeHandlesEnabled()) {
 			shapeHandles = new ShapeHandles(figure, document);
-			figure.setOverlay(shapeHandles);
+			figure.addOverlay(shapeHandles);
+			insertPoints = new InsertPoints(figure, document,
+					c -> selectionModel.setSelectionPath(ComponentTreeModel.makeTreePath(c)));
+			insertPoints.setHidden(shapeHandles::isDragging);
+			figure.addOverlay(insertPoints);
 		}
 		figure3d = new RocketFigure3d(document);
 		enable3dView = RocketFigure3d.is3dEnabled();
@@ -428,6 +434,21 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 					// subsequent mouseClicked can handle it without interference.
 					if (caliperManager.isPressingIndicator(x, y)) {
 						dragPanning = false;
+						return;
+					}
+				}
+
+				// A "+" mark at a joint offers parts to insert there
+				if (insertPoints != null && SwingUtilities.isLeftMouseButton(e) && !isPanViewModeActive()) {
+					Point p0 = e.getPoint();
+					Point p1 = getViewport().getViewPosition();
+					InsertPoints.Joint joint = insertPoints.jointAt(p0.x + p1.x, p0.y + p1.y);
+					if (joint != null) {
+						ignoreClick = true;
+						dragPanning = false;
+						dragRotating = false;
+						mousePressedLoc = null;
+						insertPoints.menuFor(joint).show(getViewport(), p0.x, p0.y);
 						return;
 					}
 				}
@@ -521,7 +542,13 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 					if (shapeHandles != null && !is3d) {
 						Point p0 = e.getPoint();
 						Point p1 = getViewport().getViewPosition();
-						shapeHandleCursor = shapeHandles.cursorAt(p0.x + p1.x, p0.y + p1.y);
+						int x = p0.x + p1.x;
+						int y = p0.y + p1.y;
+						if (insertPoints.hover(x, y)) {
+							figure.repaint();
+						}
+						shapeHandleCursor = insertPoints.jointAt(x, y) != null
+								? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR) : shapeHandles.cursorAt(x, y);
 						getViewport().setCursor(getViewportCursor());
 					}
 					if (caliperManager != null && !is3d) {
