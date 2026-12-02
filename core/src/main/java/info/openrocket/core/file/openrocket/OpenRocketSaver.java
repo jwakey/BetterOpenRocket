@@ -334,6 +334,9 @@ public class OpenRocketSaver extends RocketSaver {
 		indent++;
 		
 		writeln("<name>" + TextUtil.escapeXML(simulation.getName()) + "</name>");
+		if (!simulation.getLaunchSiteName().isEmpty()) {
+			writeln("<launchsite>" + TextUtil.escapeXML(simulation.getLaunchSiteName()) + "</launchsite>");
+		}
 		// TODO: MEDIUM: Other simulators/calculators
 		
 		writeln("<simulator>RK4Simulator</simulator>");

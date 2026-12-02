@@ -193,6 +193,9 @@ public class GeneralPreferencesPanel extends PreferencesPanel {
 				e -> preferences.setContributionStripEnabled(contributionStrip.isSelected()));
 		this.add(flightStrip, "spanx, wrap");
 		this.add(contributionStrip, "spanx, wrap");
+		JCheckBox matrix = new JCheckBox(trans.get("Matrix.preference"), preferences.isConfigurationMatrixEnabled());
+		matrix.addItemListener(e -> preferences.setConfigurationMatrixEnabled(matrix.isSelected()));
+		this.add(matrix, "spanx, wrap");
 		JCheckBox commandBar = new JCheckBox(trans.get("pref.dlg.checkbox.CommandBar"),
 				preferences.isCommandBarEnabled());
 		commandBar.setToolTipText(trans.get("pref.dlg.checkbox.CommandBar.ttip"));
@@ -202,6 +205,10 @@ public class GeneralPreferencesPanel extends PreferencesPanel {
 				preferences.isShapeHandlesEnabled());
 		shapeHandles.addItemListener(e -> preferences.setShapeHandlesEnabled(shapeHandles.isSelected()));
 		this.add(shapeHandles, "spanx, wrap");
+
+		JCheckBox motorPicker = new JCheckBox(trans.get("MotorPicker.Preference"), preferences.isDockedMotorPickerEnabled());
+		motorPicker.addItemListener(e -> preferences.setDockedMotorPickerEnabled(motorPicker.isSelected()));
+		add(motorPicker, "spanx, wrap");
 
 		// Preference buttons
 		JPanel buttonPanel = new JPanel(new MigLayout("fillx, ins 0"));

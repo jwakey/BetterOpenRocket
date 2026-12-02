@@ -765,6 +765,14 @@ public class SwingPreferences extends ApplicationPreferences {
 		return getBoolean(DOCKED_COMPONENT_INSPECTOR, true);
 	}
 
+	public boolean isConfigurationMatrixEnabled() {
+		return getBoolean("ConfigurationMatrix", true);
+	}
+
+	public void setConfigurationMatrixEnabled(boolean enabled) {
+		putBoolean("ConfigurationMatrix", enabled);
+	}
+
 	public boolean isFlightResultsStripEnabled() {
 		return getBoolean("FlightResultsStrip", true);
 	}
@@ -792,6 +800,14 @@ public class SwingPreferences extends ApplicationPreferences {
 
 	public void setCommandBarEnabled(boolean enabled) {
 		putBoolean("CommandBar", enabled);
+	}
+
+	public boolean isDockedMotorPickerEnabled() {
+		return getBoolean("DockedMotorPicker", true);
+	}
+
+	public void setDockedMotorPickerEnabled(boolean enabled) {
+		putBoolean("DockedMotorPicker", enabled);
 	}
 
 	/** Whether the selected part shows drag handles in the side and top views of new design windows. */
