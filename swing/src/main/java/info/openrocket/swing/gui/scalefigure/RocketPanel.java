@@ -276,6 +276,7 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 	private Caret extraCG = null;
 	private RocketInfo extraText = null;
 	private final FlightResultsStrip flightResults;
+	private ContributionStrip contributions = null;
 
 	/* Caliper tool */
 	private CaliperManager caliperManager = null;
@@ -997,6 +998,18 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		// Add the rocket figure
 		add(figureHolder, "grow, wmin 300lp, hmin 100lp, wrap");
 
+		if (basicFrame != null && ((SwingPreferences) Application.getPreferences()).isContributionStripEnabled()) {
+			contributions = new ContributionStrip(figure);
+			contributions.setSelectAction(component -> {
+				if (selectionModel != null) {
+					selectionModel.setSelectionPath(ComponentTreeModel.makeTreePath(component));
+				}
+			});
+			figure.setPaintListener(contributions::repaint);
+			scrollPane.getViewport().addChangeListener(e -> contributions.repaint());
+			add(contributions, "span, growx, wmin 0, hidemode 3, wrap");
+		}
+
 		if (flightResults != null) {
 			add(new SingleRowScrollPane(flightResults, this::revalidate), "span, growx, wmin 0, wrap");
 			document.addDocumentChangeListener(event -> {
@@ -1537,6 +1550,14 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 			cgx = cg.getX();
 			// map the 3D value into the 2D Display Panel
 			cgy = cg.getY() * Math.cos(rotation) + cg.getZ() * Math.sin(rotation);
+		}
+		if (contributions != null) {
+			boolean sideOrTop = !is3d && figure.getCurrentViewType() != RocketPanel.VIEW_TYPE.BackView;
+			contributions.setVisible(sideOrTop);
+			if (sideOrTop) {
+				contributions.setData(length > 0 ? ContributionData.compute(curConfig, conditions,
+						aerodynamicCalculator, cgx, cpx) : ContributionData.EMPTY);
+			}
 		}
 		boolean revisionChanged = false;
 		if (flightResults != null) {
@@ -2589,6 +2610,9 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		if (paths == null || paths.length == 0) {
 			figure.setSelection(null);
 			figure3d.setSelection(null);
+			if (contributions != null) {
+				contributions.setSelection(java.util.Set.of());
+			}
 			return;
 		}
 
@@ -2598,6 +2622,9 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		figure.setSelection(components);
 
 		figure3d.setSelection(components);
+		if (contributions != null) {
+			contributions.setSelection(java.util.Set.of(components));
+		}
 	}
 
 	@Override
