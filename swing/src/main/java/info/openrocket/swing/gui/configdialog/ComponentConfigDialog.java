@@ -157,17 +157,30 @@ public class ComponentConfigDialog extends JDialog implements ComponentChangeLis
 	 * Return the configurator panel of the current component.
 	 */
 	private RocketComponentConfig getDialogContents() {
+		return createConfigPanel(document, component, this);
+	}
+
+	/**
+	 * Create the configuration panel for a component, and for its config listeners if it has any.
+	 *
+	 * @param document	the document the component belongs to.
+	 * @param component	the component to configure.
+	 * @param parent	the dialog that hosts the panel, or null if the panel is docked in the main window.
+	 * @return the configuration panel.
+	 */
+	static RocketComponentConfig createConfigPanel(OpenRocketDocument document, RocketComponent component,
+			JDialog parent) {
 		List<RocketComponent> listeners = component.getConfigListeners();
 		boolean isSameClass = component.checkAllClassesEqual(listeners);
 		if (!isSameClass) {
-			return new RocketComponentConfig(document, component, this);
+			return new RocketComponentConfig(document, component, parent);
 		}
 
 		Constructor<? extends RocketComponentConfig> constructor =
 				findDialogContentsConstructor(component);
 		if (constructor != null) {
 			try {
-				return constructor.newInstance(document, component, this);
+				return constructor.newInstance(document, component, parent);
 			} catch (InstantiationException | IllegalAccessException e) {
 				throw new BugException("BUG in constructor reflection", e);
 			} catch (InvocationTargetException e) {

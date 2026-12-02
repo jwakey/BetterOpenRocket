@@ -5,6 +5,7 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
+import java.awt.FocusTraversalPolicy;
 import java.awt.Font;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
@@ -82,6 +83,7 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 	protected final OpenRocketDocument document;
 	protected final RocketComponent component;
 	protected final JTabbedPane tabbedPane;
+	/** The dialog hosting this panel, or null if the panel is docked in the main window */
 	protected final JDialog parent;
 	protected boolean isNewComponent = false;		// Checks whether this config dialog is editing an existing component, or a new one
 	
@@ -233,12 +235,8 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 	}
 
 	private KebabMenu createHeaderActionMenu() {
-		if (parent == null) {
-			return null;
-		}
-
 		// Get the owner window
-		Window owner = parent.getOwner();
+		Window owner = isDocked() ? BasicFrame.findFrame(document.getRocket()) : parent.getOwner();
 		if (!(owner instanceof BasicFrame)) {
 			return null;
 		}
@@ -323,8 +321,32 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 	 * dialog can be accepted with Enter as soon as it appears.
 	 */
 	public void focusOkButton() {
+		if (isDocked()) {
+			return;
+		}
 		parent.getRootPane().setDefaultButton(okButton);
 		okButton.requestFocusInWindow();
+	}
+
+	/**
+	 * Returns whether this panel is docked in the main window instead of hosted in a dialog. A docked panel applies
+	 * edits live, so it has no OK or Cancel button.
+	 */
+	public boolean isDocked() {
+		return parent == null;
+	}
+
+	/**
+	 * Use the given focus traversal policy for this panel's fields: on the hosting dialog, or on the panel itself
+	 * when it is docked.
+	 */
+	protected void applyFocusTraversalPolicy(FocusTraversalPolicy policy) {
+		if (isDocked()) {
+			setFocusTraversalPolicyProvider(true);
+			setFocusTraversalPolicy(policy);
+		} else {
+			parent.setFocusTraversalPolicy(policy);
+		}
 	}
 
 	protected void addButtons(JButton... buttons) {
@@ -402,6 +424,10 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 			}
 		});
 		buttonPanel.add(okButton);
+
+		// A docked panel applies edits live; undo replaces Cancel
+		cancelButton.setVisible(!isDocked());
+		okButton.setVisible(!isDocked());
 
 		updateFields();
 

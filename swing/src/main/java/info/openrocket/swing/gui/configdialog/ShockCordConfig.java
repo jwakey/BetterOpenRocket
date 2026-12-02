@@ -143,7 +143,7 @@ public class ShockCordConfig extends RocketComponentConfig {
 		order.add(cancelButton);
 		order.add(okButton);
 		CustomFocusTraversalPolicy policy = new CustomFocusTraversalPolicy(order);
-		parent.setFocusTraversalPolicy(policy);
+		applyFocusTraversalPolicy(policy);
 	}
 
 	// TODO: LOW: there is a lot of duplicate code here with other mass components... (e.g. in MassComponentConfig or ParachuteConfig)
