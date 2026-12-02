@@ -16,8 +16,12 @@ import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.Function;
 
 import info.openrocket.core.document.OpenRocketDocument;
@@ -39,6 +43,9 @@ import info.openrocket.core.util.Coordinate;
 import info.openrocket.core.util.CoordinateIF;
 import info.openrocket.core.util.Transformation;
 import info.openrocket.swing.gui.figureelements.FigureElement;
+import info.openrocket.swing.gui.scalefigure.caliper.CaliperManager;
+import info.openrocket.swing.gui.scalefigure.caliper.snap.CaliperSnapRegistry;
+import info.openrocket.swing.gui.scalefigure.caliper.snap.CaliperSnapTarget;
 import info.openrocket.swing.gui.theme.UITheme;
 
 /**
@@ -63,6 +70,8 @@ final class ShapeHandles implements FigureElement {
 	private static final double MIN_SLOPE = 0.05;
 	/** Size of the change used to measure how a handle moves, in meters */
 	private static final double PROBE = 0.001;
+	/** How close an edge must come to a guide to snap to it, in pixels */
+	private static final double SNAP = 6;
 
 	enum Axis { X, Y }
 
@@ -89,6 +98,14 @@ final class ShapeHandles implements FigureElement {
 	 */
 	record Placed(Handle handle, double slope) { }
 
+	/**
+	 * A line an edge can snap to: an edge or point of another part, along the drag's axis.
+	 *
+	 * @param value	position along the drag's axis, in the drawing's model coordinates
+	 * @param name	name of the part it belongs to
+	 */
+	record Guide(double value, String name) { }
+
 	private static final class Drag {
 		final Placed placed;
 		final double startValue;
@@ -97,20 +114,30 @@ final class ShapeHandles implements FigureElement {
 		final AffineTransform toModel;
 		/** Rounding step of dragged values, in the length unit shown */
 		final double step;
+		final double metersPerPixel;
 		final List<Shape> before;
+		/** Where the edges that can snap are at the start, along the drag's axis */
+		final List<Double> edges;
+		final List<Guide> guides;
+		final double startStability;
 		double value;
+		Guide snapped = null;
 		boolean started = false;
 
 		Drag(Placed placed, double startValue, Point2D.Double pressModel, Point pressFigure, AffineTransform toModel,
-				List<Shape> before) {
+				List<Shape> before, List<Double> edges, List<Guide> guides, double startStability) {
 			this.placed = placed;
 			this.startValue = startValue;
 			this.value = startValue;
 			this.pressModel = pressModel;
 			this.pressFigure = pressFigure;
 			this.toModel = toModel;
-			this.step = stepFor(Math.hypot(toModel.getScaleX(), toModel.getShearY()));
+			this.metersPerPixel = Math.hypot(toModel.getScaleX(), toModel.getShearY());
+			this.step = stepFor(metersPerPixel);
 			this.before = before;
+			this.edges = edges;
+			this.guides = guides;
+			this.startStability = startStability;
 		}
 	}
 
@@ -124,6 +151,7 @@ final class ShapeHandles implements FigureElement {
 	private int instance = 0;
 	private Object measuredFor = null;
 	private Drag drag = null;
+	private double stability = Double.NaN;
 
 	ShapeHandles(RocketFigure figure, OpenRocketDocument document) {
 		this.figure = figure;
@@ -143,6 +171,11 @@ final class ShapeHandles implements FigureElement {
 
 	RocketComponent getComponent() {
 		return component;
+	}
+
+	/** Set the current static margin, in calibers, shown while dragging. */
+	void setStability(double stability) {
+		this.stability = stability;
 	}
 
 	/** Returns the handles a kind of part offers, before checking which can follow the mouse. */
@@ -407,17 +440,106 @@ final class ShapeHandles implements FigureElement {
 			return false;
 		}
 		Point2D.Double pressModel = (Point2D.Double) toModel.transform(new Point2D.Double(x, y), new Point2D.Double());
-		drag = new Drag(p, value, pressModel, new Point(x, y), toModel, figure.getDrawnShapes(component));
+		drag = new Drag(p, value, pressModel, new Point(x, y), toModel, figure.getDrawnShapes(component),
+				edgesOf(p, toModel), guidesFor(p), stability);
 		return true;
+	}
+
+	/** Returns where the edges that snap are at the start of a drag: the handle, or both ends of a moved part. */
+	private List<Double> edgesOf(Placed p, AffineTransform toModel) {
+		List<Double> edges = new ArrayList<>();
+		Point2D f = figurePosition(p);
+		if (f == null) {
+			return edges;
+		}
+		Point2D m = toModel.transform(f, null);
+		double at = p.handle().axis() == Axis.X ? m.getX() : m.getY();
+		edges.add(at);
+		if (p == move) {
+			edges.add(at + component.getLength());
+		}
+		return edges;
+	}
+
+	/**
+	 * Returns the guides a drag can snap to: the snap targets the calipers use, of every part the drag does not
+	 * itself move or reshape.
+	 */
+	private List<Guide> guidesFor(Placed p) {
+		List<Guide> guides = new ArrayList<>();
+		CaliperManager.CaliperMode mode = p.handle().axis() == Axis.X ? CaliperManager.CaliperMode.VERTICAL
+				: CaliperManager.CaliperMode.HORIZONTAL;
+		RocketPanel.VIEW_TYPE view = figure.getCurrentViewType();
+		Set<UUID> changing = changedBy(p.handle());
+		CaliperSnapRegistry registry = CaliperSnapRegistry.getInstance();
+		for (Map.Entry<RocketComponent, List<Transformation>> entry : figure.getComponentTransformations().entrySet()) {
+			RocketComponent c = entry.getKey();
+			if (changing.contains(c.getID())) {
+				continue;
+			}
+			for (Transformation transform : entry.getValue()) {
+				for (CaliperSnapTarget target : registry.getSnapTargets(c, view, mode, transform)) {
+					if (target.isCompatibleWith(mode)) {
+						guides.add(new Guide(target.getSnapValue(mode, view), c.getName()));
+					}
+				}
+			}
+		}
+		return guides;
+	}
+
+	/** Returns the parts that move or change shape when a handle's value changes, found on a copy of the rocket. */
+	private Set<UUID> changedBy(Handle handle) {
+		Set<UUID> changed = new HashSet<>();
+		changed.add(component.getID());
+		Rocket copy = document.getRocket().copyWithOriginalID();
+		copy.setSelectedConfiguration(document.getRocket().getSelectedConfiguration().getId());
+		RocketComponent part = copy.findComponent(component.getID());
+		double value = part == null ? Double.NaN : get(part, handle.property());
+		if (Double.isNaN(value)) {
+			return changed;
+		}
+		List<RocketComponent> all = new ArrayList<>();
+		copy.iterator(false).forEachRemaining(all::add);
+		List<String> before = new ArrayList<>();
+		for (RocketComponent c : all) {
+			before.add(shapeKey(c));
+		}
+		set(part, handle.property(), value + PROBE);
+		for (int i = 0; i < all.size(); i++) {
+			if (!before.get(i).equals(shapeKey(all.get(i)))) {
+				changed.add(all.get(i).getID());
+			}
+		}
+		return changed;
+	}
+
+	private static String shapeKey(RocketComponent c) {
+		StringBuilder key = new StringBuilder();
+		for (CoordinateIF location : c.getComponentLocations()) {
+			key.append(location.getX()).append(',').append(location.getY()).append(',').append(location.getZ())
+					.append(';');
+		}
+		key.append(c.getLength());
+		if (c instanceof BodyTube tube) {
+			key.append(',').append(tube.getOuterRadius());
+		} else if (c instanceof Transition transition) {
+			key.append(',').append(transition.getForeRadius()).append(',').append(transition.getAftRadius());
+		}
+		return key.toString();
 	}
 
 	boolean isDragging() {
 		return drag != null;
 	}
 
-	/** Follow the mouse during a drag. Uses the drawing's scale from the start of the drag, so a drawing that is
-	 * refitted to a longer rocket does not feed back into the value. */
-	void drag(int x, int y) {
+	/**
+	 * Follow the mouse during a drag. Uses the drawing's scale from the start of the drag, so a drawing that is
+	 * refitted to a longer rocket does not feed back into the value.
+	 *
+	 * @param free	whether to ignore the guides, such as while Alt is held
+	 */
+	void drag(int x, int y, boolean free) {
 		if (drag == null) {
 			return;
 		}
@@ -428,8 +550,27 @@ final class ShapeHandles implements FigureElement {
 		Point2D m = drag.toModel.transform(new Point2D.Double(x, y), null);
 		Handle handle = drag.placed.handle();
 		double moved = handle.axis() == Axis.X ? m.getX() - drag.pressModel.x : m.getY() - drag.pressModel.y;
-		double target = valueFor(drag.startValue, moved, drag.placed.slope(), handle.factor(), drag.step);
+		drag.snapped = null;
+		if (!free) {
+			double best = SNAP * drag.metersPerPixel;
+			double shift = 0;
+			for (double edge : drag.edges) {
+				for (Guide guide : drag.guides) {
+					double d = guide.value() - (edge + moved);
+					if (Math.abs(d) <= best) {
+						best = Math.abs(d);
+						shift = d;
+						drag.snapped = guide;
+					}
+				}
+			}
+			moved += shift;
+		}
+		// A snapped value is not rounded, so the edges line up exactly
+		double target = valueFor(drag.startValue, moved, drag.placed.slope(), handle.factor(),
+				drag.snapped != null ? 0 : drag.step);
 		if (drag.started && target == drag.value) {
+			figure.repaint();
 			return;
 		}
 		if (!drag.started) {
@@ -534,6 +675,10 @@ final class ShapeHandles implements FigureElement {
 				g.draw(box);
 			}
 
+			if (drag != null && drag.started && drag.snapped != null) {
+				paintGuide(g, drag.snapped, drag.placed.handle().axis(), visible, line);
+			}
+
 			if (drag != null && drag.started) {
 				Point2D f = drag.placed == move ? null : figurePosition(drag.placed);
 				if (f == null) {
@@ -544,6 +689,32 @@ final class ShapeHandles implements FigureElement {
 		} finally {
 			g.dispose();
 		}
+	}
+
+	private void paintGuide(Graphics2D g, Guide guide, Axis axis, Rectangle visible, Color color) {
+		Point2D at = figure.modelToFigure(axis == Axis.X ? new Point2D.Double(guide.value(), 0)
+				: new Point2D.Double(0, guide.value()));
+		if (at == null || visible == null) {
+			return;
+		}
+		g.setColor(color);
+		g.setStroke(new BasicStroke(1, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10, new float[]{2, 3}, 0));
+		String label = String.format(trans.get("ShapeHandles.Snapped"), guide.name());
+		FontMetrics fm = g.getFontMetrics();
+		if (axis == Axis.X) {
+			int x = (int) Math.round(at.getX());
+			g.drawLine(x, visible.y, x, visible.y + visible.height);
+			g.drawString(label, x + 4, visible.y + fm.getAscent() + 2);
+		} else {
+			int y = (int) Math.round(at.getY());
+			g.drawLine(visible.x, y, visible.x + visible.width, y);
+			g.drawString(label, visible.x + 4, y - 3);
+		}
+	}
+
+	/** Returns the name of the part the drag snapped to, or null if it did not snap. For tests. */
+	String snappedTo() {
+		return drag == null || drag.snapped == null ? null : drag.snapped.name();
 	}
 
 	/** Returns the label shown while dragging, such as "Height 64 mm (-12 mm)". */
@@ -562,12 +733,29 @@ final class ShapeHandles implements FigureElement {
 				units.toStringUnit(drag.value * handle.factor()), change);
 	}
 
+	/** Returns the stability line shown while dragging, or null while the margin is unknown. */
+	String stabilityReadout() {
+		if (drag == null || Double.isNaN(stability)) {
+			return null;
+		}
+		UnitGroup units = UnitGroup.UNITS_STABILITY_CALIBERS;
+		String change = Double.isNaN(drag.startStability) ? trans.get("RocketInfo.apogeeValue")
+				: signed(units, stability - drag.startStability);
+		return String.format(trans.get("ShapeHandles.Stability"), units.toStringUnit(stability), change);
+	}
+
+	private static String signed(UnitGroup units, double value) {
+		String text = units.toStringUnit(value);
+		return value > 0 && !text.startsWith("-") ? "+" + text : text;
+	}
+
 	private void paintReadout(Graphics2D g, Point2D at, Rectangle visible, Color background, Color foreground) {
 		String label = readout();
+		String second = stabilityReadout();
 		FontMetrics fm = g.getFontMetrics();
 		int pad = 4;
-		int w = fm.stringWidth(label) + 2 * pad;
-		int h = fm.getHeight() + 2 * pad;
+		int w = Math.max(fm.stringWidth(label), second == null ? 0 : fm.stringWidth(second)) + 2 * pad;
+		int h = fm.getHeight() * (second == null ? 1 : 2) + 2 * pad;
 		double x = at.getX() + 10;
 		double y = at.getY() - h - 10;
 		if (visible != null) {
@@ -578,6 +766,9 @@ final class ShapeHandles implements FigureElement {
 		g.fill(new RoundRectangle2D.Double(x, y, w, h, 6, 6));
 		g.setColor(foreground);
 		g.drawString(label, (float) (x + pad), (float) (y + pad + fm.getAscent()));
+		if (second != null) {
+			g.drawString(second, (float) (x + pad), (float) (y + pad + fm.getHeight() + fm.getAscent()));
+		}
 	}
 
 	//// Properties

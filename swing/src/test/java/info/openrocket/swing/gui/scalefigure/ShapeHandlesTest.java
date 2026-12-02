@@ -93,7 +93,7 @@ class ShapeHandlesTest extends BaseTestCase {
 			double offset = fins.getAxialOffset();
 			double height = fins.getHeight();
 			assertTrue(handles.press((int) inside.getX(), (int) inside.getY()));
-			handles.drag((int) inside.getX() + 1, (int) inside.getY());
+			handles.drag((int) inside.getX() + 1, (int) inside.getY(), true);
 			assertFalse(handles.release(), "A press that barely moves is a click, not a drag");
 			assertEquals(offset, fins.getAxialOffset(), 0);
 
@@ -133,6 +133,32 @@ class ShapeHandlesTest extends BaseTestCase {
 	}
 
 	@Test
+	void edgesSnapToOtherPartsUnlessDraggedFreely() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			Rocket rocket = TestRockets.makeEstesAlphaIII();
+			OpenRocketDocument document = OpenRocketDocumentFactory.createDocumentFromRocket(rocket);
+			RocketFigure figure = paintedFigure(rocket);
+			TrapezoidFinSet fins = first(rocket, TrapezoidFinSet.class);
+			ShapeHandles handles = new ShapeHandles(figure, document);
+			handles.setComponent(fins);
+			Point2D tip = handles.figurePosition(placed(handles, "Height"));
+			int x = (int) tip.getX();
+			int y = (int) tip.getY() + 15;
+			double offset = fins.getAxialOffset();
+
+			// The fins start flush with the end of their tube, so a small move snaps back onto it
+			assertTrue(handles.press(x, y));
+			handles.drag(x + 4, y, false);
+			assertNotNull(handles.snappedTo(), "A guide is within reach");
+			assertEquals(offset, fins.getAxialOffset(), 1e-12);
+			handles.drag(x + 4, y, true);
+			assertNull(handles.snappedTo());
+			assertNotEquals(offset, fins.getAxialOffset());
+			handles.release();
+		});
+	}
+
+	@Test
 	void valuesAreRoundedToAStepNoFinerThanAPixel() {
 		Unit unit = UnitGroup.UNITS_LENGTH.getDefaultUnit();
 		double step = ShapeHandles.stepFor(0.0003);
@@ -152,7 +178,7 @@ class ShapeHandlesTest extends BaseTestCase {
 		int y = (int) Math.round(from.getY());
 		assertTrue(handles.press(x, y), "The press reaches the handle");
 		for (int i = 1; i <= 5; i++) {
-			handles.drag(x + dx * i / 5, y + dy * i / 5);
+			handles.drag(x + dx * i / 5, y + dy * i / 5, true);
 		}
 		assertTrue(handles.release());
 	}

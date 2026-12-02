@@ -455,7 +455,7 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 				if (shapeDragging) {
 					Point p0 = e.getPoint();
 					Point p1 = getViewport().getViewPosition();
-					shapeHandles.drag(p0.x + p1.x, p0.y + p1.y);
+					shapeHandles.drag(p0.x + p1.x, p0.y + p1.y, e.isAltDown());
 					return;
 				}
 				// In snap mode, disable rotation dragging
@@ -1613,6 +1613,9 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 			for (Runnable listener : new ArrayList<>(contributionListeners)) {
 				listener.run();
 			}
+		}
+		if (shapeHandles != null) {
+			shapeHandles.setStability(length > 0 ? (cpx - cgx) / CaliberUnit.calculateCaliber(curConfig) : Double.NaN);
 		}
 		boolean revisionChanged = false;
 		if (flightResults != null) {
