@@ -23,6 +23,7 @@ import info.openrocket.core.rocketcomponent.Parachute;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.rocketcomponent.RocketComponent;
 import info.openrocket.core.rocketcomponent.TrapezoidFinSet;
+import info.openrocket.core.rocketcomponent.position.AxialMethod;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.Pair;
 import info.openrocket.swing.gui.main.ComponentInserter.PartType;
@@ -121,6 +122,35 @@ class ComponentInserterTest extends BaseTestCase {
 
 		document.undo();
 		assertEquals(2, document.getRocket().findComponent(lowerId).getChildCount());
+	}
+
+	@Test
+	void drawingDropPlacesTheFrontAtTheChosenStationInOneUndoStep() {
+		double station = lower.getAxialOffset(AxialMethod.ABSOLUTE)
+				+ lower.getLength() / 2;
+		var target = PartDrop.targetAt(part(TrapezoidFinSet.class), station, new RocketComponent[] { lower });
+		var added = target.insert(document);
+		assertSame(lower, added.getParent());
+		assertEquals(station, added.getAxialOffset(AxialMethod.ABSOLUTE),
+				1.0e-9);
+		UUID id = added.getID();
+		UUID parentId = lower.getID();
+		document.undo();
+		assertEquals(2, rocket.findComponent(parentId).getChildCount());
+		document.redo();
+		assertEquals(station, rocket.findComponent(id).getAxialOffset(
+				AxialMethod.ABSOLUTE), 1.0e-9);
+	}
+
+	@Test
+	void inlineDrawingDropUsesTheNearestJointAndInvalidDropsHaveNoTarget() {
+		double start = upper.getAxialOffset(AxialMethod.ABSOLUTE);
+		var hits = new RocketComponent[] { upper };
+		assertEquals(stage.getChildPosition(upper), PartDrop.targetAt(part(BodyTube.class), start, hits).index());
+		assertEquals(stage.getChildPosition(upper) + 1,
+				PartDrop.targetAt(part(BodyTube.class), start + upper.getLength(), hits).index());
+		assertNull(PartDrop.targetAt(part(TrapezoidFinSet.class), 0, new RocketComponent[] { nose }));
+		assertNull(PartDrop.targetAt(part(BodyTube.class), 0, new RocketComponent[0]));
 	}
 
 	@Test

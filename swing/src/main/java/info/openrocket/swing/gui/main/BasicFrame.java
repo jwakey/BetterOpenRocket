@@ -270,6 +270,9 @@ private static final Translator trans = Application.getTranslator();
 		////  Bottom segment, rocket figure
 		rocketpanel = new RocketPanel(document, this);
 		rocketpanel.setSelectionModel(tree.getSelectionModel());
+		if (((SwingPreferences) Application.getPreferences()).isCommandBarEnabled()) {
+			rocketpanel.getFigure().setTransferHandler(new PartDrop(document, componentSelectionModel));
+		}
 
 		//// The main vertical split pane
 		JSplitPane vertical = new JSplitPane(JSplitPane.VERTICAL_SPLIT, true);

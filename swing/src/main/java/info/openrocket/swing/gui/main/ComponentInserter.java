@@ -402,13 +402,17 @@ public final class ComponentInserter {
 
 		RocketComponent component = addComponent(document, componentClass, position.getU(), position.getV());
 
-		// Select new component and open config dialog
+		selectAndEdit(document, selectionModel, component, invoker);
+		return component;
+	}
+
+	static void selectAndEdit(OpenRocketDocument document, TreeSelectionModel selectionModel,
+							  RocketComponent component, Component invoker) {
 		selectionModel.setSelectionPath(ComponentTreeModel.makeTreePath(component));
 
 		Window parentWindow = invoker == null || invoker instanceof Window ? (Window) invoker
 				: SwingUtilities.getWindowAncestor(invoker);
 		ComponentConfigDialog.showDialog(parentWindow, document, component, false, true);
-		return component;
 	}
 
 	/**
@@ -431,7 +435,7 @@ public final class ComponentInserter {
 		}
 
 		// Add to document with undo position
-		document.addUndoPosition("Add " + component.getComponentName());
+		document.addUndoPosition(String.format(trans.get("ComponentInserter.Undo"), component.getComponentName()));
 
 		log.info("Adding component " + component.getComponentName() +
 				" to component " + parent.getComponentName() + " position=" + index);

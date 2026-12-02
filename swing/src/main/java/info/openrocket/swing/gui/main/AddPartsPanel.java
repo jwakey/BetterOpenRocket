@@ -169,6 +169,8 @@ public class AddPartsPanel extends JPanel implements Scrollable {
 			JButton button = new JButton(part.getName(), ComponentIcons.getSmallIcon(part.getComponentClass()));
 			button.setHorizontalAlignment(SwingConstants.LEFT);
 			button.putClientProperty("part", part);
+			PartDrop.enableDrag(button, part);
+			button.setToolTipText(trans.get("AddParts.dragTip"));
 			button.addActionListener(e -> ComponentInserter.insert(document, selectionModel, part, getContext(), button));
 			panel.add(button, "growx");
 			buttons.add(button);
