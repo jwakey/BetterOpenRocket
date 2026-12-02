@@ -88,12 +88,12 @@ Click a motor cell and the picker opens in place. It finds the motors that fit t
 ```
 git clone https://github.com/jwakey/BetterOpenRocket.git
 cd BetterOpenRocket
-gradlew run
+.\gradlew.bat run
 ```
 
-Use `./gradlew` on macOS and Linux. The overhaul lives on the `ui-overhaul` branch, which is the default.
+That is for Windows PowerShell; in Command Prompt `gradlew run` also works. Use `./gradlew run` on macOS and Linux. In VS Code, press Ctrl+Shift+B and choose **OpenRocket: run**. The overhaul lives on the `ui-overhaul` branch, which is the default.
 
-Run the tests with `gradlew core:test` and then `gradlew swing:test` (one after the other, not `gradlew test`). Add `-Dopenrocket.test.excludeLiveOpenGl=true` to skip the tests that need OpenGL.
+Run the tests with `.\gradlew.bat core:test` and then `.\gradlew.bat swing:test` (one after the other, not `.\gradlew.bat test`). Add `-Dopenrocket.test.excludeLiveOpenGl=true` to skip the tests that need OpenGL.
 
 ## Status
 
