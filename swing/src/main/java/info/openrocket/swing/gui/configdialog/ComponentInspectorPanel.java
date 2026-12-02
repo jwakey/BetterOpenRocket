@@ -150,6 +150,7 @@ public class ComponentInspectorPanel extends JPanel implements ComponentChangeLi
 	private void updateEffect() {
 		if (effectPanel != null && component != null && contributionSource != null) {
 			effectPanel.update(component, contributionSource.getContributionData());
+			effectPanel.requestSensitivity(document, component, contributionSource.getContributionData());
 		}
 	}
 

@@ -1,6 +1,18 @@
 package info.openrocket.swing.gui.configdialog;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
+
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+
+import info.openrocket.core.document.OpenRocketDocument;
+import info.openrocket.core.util.ModID;
 
 import info.openrocket.core.l10n.Translator;
 import info.openrocket.core.rocketcomponent.RocketComponent;
@@ -26,6 +38,22 @@ class PartEffectPanel extends JPanel {
 	private final StyledLabel conditions = new StyledLabel(" ", -2, StyledLabel.Style.ITALIC);
 	private boolean known = false;
 
+	/** One worker for all inspectors, so sensitivity runs never compete with each other */
+	private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(runnable -> {
+		Thread thread = new Thread(runnable, "Part sensitivity");
+		thread.setDaemon(true);
+		thread.setPriority(Thread.MIN_PRIORITY);
+		return thread;
+	});
+
+	private final StyledLabel sensitivityTitle = new StyledLabel(" ", -1, StyledLabel.Style.BOLD);
+	private final JPanel sensitivityRows = new JPanel(new MigLayout("fillx, ins 0, wrap 1, gapy 2", "[grow]"));
+	private final AtomicInteger generation = new AtomicInteger();
+	private final Timer debounce;
+	private Object sensitivityKey = null;
+	private Runnable pendingRequest = null;
+	private List<Sensitivity.Effect> lastEffects = null;
+
 	PartEffectPanel() {
 		super(new MigLayout("fillx, ins 0, wrap 1, gapy 2", "[grow]"));
 		add(mass);
@@ -33,6 +61,111 @@ class PartEffectPanel extends JPanel {
 		add(cp);
 		add(drag);
 		add(conditions, "gaptop para");
+		add(sensitivityTitle, "gaptop para");
+		add(sensitivityRows, "growx");
+		sensitivityTitle.setVisible(false);
+		debounce = new Timer(400, e -> {
+			if (pendingRequest != null) {
+				Runnable request = pendingRequest;
+				pendingRequest = null;
+				request.run();
+			}
+		});
+		debounce.setRepeats(false);
+	}
+
+	/**
+	 * Work out, in the background, how stability and apogee change when each main dimension of the part grows.
+	 * Only starts again when the design, the part, the flight or the drawing's conditions change.
+	 */
+	void requestSensitivity(OpenRocketDocument document, RocketComponent component, ContributionData data) {
+		if (data == null || Sensitivity.dimensionsOf(component).isEmpty()) {
+			cancelSensitivity();
+			sensitivityTitle.setVisible(false);
+			sensitivityRows.removeAll();
+			return;
+		}
+		ModID revision = document.getRocket().getModID();
+		Object key = List.of(component.getID(), revision, document.getSelectedConfiguration().getId(),
+				data.getMach(), data.getAoa());
+		if (Objects.equals(key, sensitivityKey)) {
+			return;
+		}
+		sensitivityKey = key;
+		int run = generation.incrementAndGet();
+		sensitivityTitle.setVisible(true);
+		sensitivityTitle.setText(String.format(trans.get("ComponentInspector.sensitivity.Title"),
+				UnitGroup.UNITS_LENGTH.toStringUnit(Sensitivity.STEP)));
+		showCalculating();
+		double mach = data.getMach();
+		double aoa = data.getAoa();
+		pendingRequest = () -> {
+			if (run != generation.get()) {
+				return;
+			}
+			Sensitivity.Job job = Sensitivity.prepare(document, component, mach, aoa);
+			if (job == null) {
+				return;
+			}
+			WORKER.submit(() -> {
+				List<Sensitivity.Effect> effects = Sensitivity.evaluate(job, () -> run != generation.get());
+				if (effects != null) {
+					SwingUtilities.invokeLater(() -> {
+						if (run == generation.get()) {
+							showEffects(effects);
+						}
+					});
+				}
+			});
+		};
+		debounce.restart();
+	}
+
+	private void cancelSensitivity() {
+		generation.incrementAndGet();
+		sensitivityKey = null;
+		pendingRequest = null;
+		debounce.stop();
+	}
+
+	@Override
+	public void removeNotify() {
+		cancelSensitivity();
+		super.removeNotify();
+	}
+
+	private void showCalculating() {
+		sensitivityRows.removeAll();
+		sensitivityRows.add(new StyledLabel(trans.get("RocketInfo.Calculating"), -1, StyledLabel.Style.ITALIC));
+		sensitivityRows.revalidate();
+		sensitivityRows.repaint();
+	}
+
+	private void showEffects(List<Sensitivity.Effect> effects) {
+		lastEffects = new ArrayList<>(effects);
+		sensitivityRows.removeAll();
+		for (Sensitivity.Effect effect : effects) {
+			String apogee = Double.isNaN(effect.apogee()) ? trans.get("ComponentInspector.sensitivity.NoFlight")
+					: signed(UnitGroup.UNITS_DISTANCE, effect.apogee());
+			sensitivityRows.add(new StyledLabel(String.format(trans.get("ComponentInspector.sensitivity.Row"),
+					trans.get(effect.dimension().label()),
+					signed(UnitGroup.UNITS_STABILITY_CALIBERS, effect.stability()), apogee), -1));
+		}
+		sensitivityRows.revalidate();
+		sensitivityRows.repaint();
+	}
+
+	private static String signed(UnitGroup units, double value) {
+		if (!Double.isFinite(value)) {
+			return trans.get("RocketInfo.apogeeValue");
+		}
+		String text = units.toStringUnit(value);
+		return value > 0 && !text.startsWith("-") ? "+" + text : text;
+	}
+
+	/** Returns the last sensitivity results shown, or null if none were shown yet. For tests. */
+	List<Sensitivity.Effect> getShownEffects() {
+		return lastEffects;
 	}
 
 	void update(RocketComponent component, ContributionData data) {
