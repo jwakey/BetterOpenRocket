@@ -9,6 +9,7 @@ import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JTabbedPane;
 
 import info.openrocket.core.document.OpenRocketDocument;
 import info.openrocket.core.document.Simulation;
@@ -31,12 +32,27 @@ public class MotorPickerPanel extends JPanel {
 		setMinimumSize(new Dimension(0, 0));
 		var selector = new ThrustCurveMotorSelectionPanel(id, mounts.get(0));
 		var mountList = new JComboBox<>(mounts.toArray(MotorMount[]::new));
-		mountList.addActionListener(event -> selector.setMotorMountAndConfig(id, (MotorMount) mountList.getSelectedItem()));
+		var tabs = new JTabbedPane();
+		tabs.addTab(trans.get("MotorPicker.Catalogue"), selector);
+		JPanel comparison = new JPanel(new BorderLayout());
+		tabs.addTab(trans.get("MotorPicker.Comparison"), comparison);
+		tabs.addChangeListener(event -> {
+			if (tabs.getSelectedComponent() == comparison) {
+				var mount = (MotorMount) mountList.getSelectedItem();
+				comparison.removeAll();
+				comparison.add(new MotorCatalogueCharts(document, selector.getSelectedMotor(), mount.getMotorConfig(id).getMotor()));
+				comparison.revalidate();
+			}
+		});
+		mountList.addActionListener(event -> {
+			tabs.setSelectedIndex(0);
+			selector.setMotorMountAndConfig(id, (MotorMount) mountList.getSelectedItem());
+		});
 		JPanel header = new JPanel(new BorderLayout());
 		header.add(new JLabel(trans.get("MotorChooserDialog.title") + " — " + document.getRocket().getFlightConfiguration(id).getName()), BorderLayout.WEST);
 		header.add(mounts.size() > 1 ? mountList : new JLabel(mounts.get(0).toString()), BorderLayout.EAST);
 		add(header, BorderLayout.NORTH);
-		add(selector, BorderLayout.CENTER);
+		add(tabs, BorderLayout.CENTER);
 
 		var actions = new JPanel(new FlowLayout(FlowLayout.TRAILING));
 		JButton apply = new JButton(trans.get("MotorPicker.Apply"));
