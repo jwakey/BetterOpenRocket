@@ -54,6 +54,26 @@ jobs:
           echo "VERSION=${version}" >> "$GITHUB_ENV"
           echo "Release version: ${version}"
 
+      - name: Add this version to the release notes
+        run: |
+          # The welcome window after an update, and WelcomeInfoTest, read this version's section of ReleaseNotes.md
+          python - <<'PY'
+          import datetime, os
+          version = os.environ["VERSION"]
+          repo = os.environ["GITHUB_REPOSITORY"]
+          title = f"BetterOpenRocket {version} ({datetime.date.today().isoformat()})"
+          section = "\n".join([
+              f'<div id="{version}">', "", title, "-" * len(title), "",
+              "Welcome to the new version of BetterOpenRocket, the redesigned OpenRocket interface.", "",
+              f"See what changed on the release page: https://github.com/{repo}/releases/tag/release-{version}", "",
+              "</div>", "", ""])
+          path = "ReleaseNotes.md"
+          text = open(path, encoding="utf-8").read()
+          marker = text.index('<div id="')
+          open(path, "w", encoding="utf-8").write(text[:marker] + section + text[marker:])
+          PY
+          grep -n "<div id=\"${VERSION}\">" ReleaseNotes.md
+
       # Run the two suites one after the other: run together they can hang on the live OpenGL tests
       - name: Core tests
         run: ./gradlew.bat core:test
