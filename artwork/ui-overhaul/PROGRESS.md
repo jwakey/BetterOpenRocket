@@ -27,8 +27,8 @@ Shared state for any agent working on the overhaul. Read this, `AGENTS.md`, `CON
 | Step | Branch | PR | Status |
 |---|---|---|---|
 | 1a Docked inspector | `ui/01a-docked-inspector` | #1 | Merged. Pref "Edit components in a panel docked in the main window" (on by default) keeps the old dialog available. |
-| 1b Sections, placement sentence, computed values | `ui/01b-inspector-sections` | [#2](https://github.com/jwakey/BetterOpenRocket/pull/2) | Merged as `69039eec9`. Next is Step 1c. |
-| 1c Multi-select mixed state (#2190) | not started | | Design notes below. |
+| 1b Sections, placement sentence, computed values | `ui/01b-inspector-sections` | [#2](https://github.com/jwakey/BetterOpenRocket/pull/2) | Merged as `69039eec9`. |
+| 1c Multi-select mixed state (#2190) | `ui/01c-mixed-selection` | [#3](https://github.com/jwakey/BetterOpenRocket/pull/3) | Merged as `18d4ab116`. Next is Step 2, the live flight strip and edit history. |
 | 2 to 10 | not started | | |
 
 ### 1b implementation and verification
@@ -44,10 +44,13 @@ Windows verification on December 2: all ten inspector tests pass, including chan
 
 `gradlew.bat core:test` passed 1,763 tests. The first full Swing run timed out in Photo Studio's transparent-background test during window disposal. The seven Photo Studio golden tests passed together in a fresh JVM. On the final code, the remaining Swing suite with only that class excluded passed 539 tests and skipped one platform-specific font metrics case. Together the two runs passed 546 Swing tests.
 
-### 1c design notes (not started)
+### 1c implementation and verification
 
-- Mixed values: `DoubleModel` captures `component.getConfigListeners()` at construction (the inspector attaches listeners while building the panel). `isMixed()` compares the getter across those peers by displayed value; `ValueSpinnerModel.getValue()` returns an l10n "Mixed" string when mixed. Typing a value sets all of them through the config listeners. `EnumModel.getSelectedItem()` can return null when mixed (blank combo). `IntegerModel` uses a number formatter, so leave it for now.
-- Issue #2190 (different fin set types only get Override/Appearance/Comment): in `ComponentConfigDialog.createConfigPanel`, when every selected component is a `FinSet`, use a new concrete `FinSetConfig` subclass with the shared fields: fin count, cant, cross section, thickness, placement and rotation, material, fillets, fin tabs. FinSet setters already forward to listeners by `instanceof FinSet`.
+Decimal spinners compare the selected components in the active display unit and show the localized Mixed label when the displayed values differ. Mixed enum dropdowns start blank. Choosing a value applies it to the selection, including when the lead component already has that value. Integer controls, including fin count, retain their existing numeric display.
+
+Different fin shapes share controls for count, cant, thickness, cross section, placement, rotation, materials, fillets and fin tabs. The elliptical editor adds its own shape dimensions. Inspector tests cover invalid input, a shared length edit with undo and redo, and unifying different fin cross sections with undo.
+
+Windows verification passed 1,763 core tests and 548 Swing tests across runs. One platform-specific font test skipped. The combined Swing run stalled in live graphics, and the per-class retry timed out during render-window cleanup. The two remaining MSAA cases passed individually in fresh JVMs.
 
 ## Local leftovers on Joe's machine (not needed by other agents)
 
