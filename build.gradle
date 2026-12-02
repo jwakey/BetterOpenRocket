@@ -63,6 +63,8 @@ def baseManifestAttributes = [
         'Implementation-Vendor-Id': 'info.openrocket',
         'Implementation-URL'   : 'https://openrocket.info/',
         'Main-Class'           : application.mainClass.get(),
+        // Lets the database and 3D libraries load native code on Java 22 and newer; older versions ignore it
+        'Enable-Native-Access' : 'ALL-UNNAMED',
 ]
 
 // JaCoCo configuration
