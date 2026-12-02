@@ -2161,6 +2161,7 @@ public class UITheme {
             // The main window's workspace header continues the title bar
             rootPane.putClientProperty("JRootPane.titleBarBackground", WorkspaceStyle.color(WorkspaceStyle.Keys.HEADER));
             rootPane.putClientProperty("JRootPane.titleBarForeground", WorkspaceStyle.color(WorkspaceStyle.Keys.HEADER_NAV));
+            styleMenuBarOnHeader(rootPane.getJMenuBar());
         } else {
             rootPane.putClientProperty("JRootPane.titleBarBackground", rootPane.getBackground());
             rootPane.putClientProperty("JRootPane.titleBarForeground", TextColor);
@@ -2172,6 +2173,19 @@ public class UITheme {
                 rootPane.putClientProperty("apple.awt.fullscreenable", true);
             }
         }
+    }
+
+    /**
+     * Draws the menu names (File, Edit, ...) in white on the dark title bar of the main window. The hover and open
+     * colours are set where the menu bar is built.
+     */
+    private static void styleMenuBarOnHeader(javax.swing.JMenuBar menuBar) {
+        if (menuBar == null) {
+            return;
+        }
+        // FlatLaf draws the top-level menu names in the menu bar's foreground. A plain Color, not a UIResource,
+        // so updating the look and feel does not reset it.
+        menuBar.setForeground(new Color(WorkspaceStyle.color(WorkspaceStyle.Keys.HEADER_TEXT).getRGB()));
     }
 
     private static void setGlobalFont(String fontStyle, int size, float letterSpacing) {
