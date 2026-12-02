@@ -109,6 +109,7 @@ import info.openrocket.swing.gui.configdialog.SaveDesignInfoPanel;
 import info.openrocket.swing.gui.dialogs.ErrorWarningDialog;
 import info.openrocket.swing.gui.components.StyledLabel;
 import info.openrocket.swing.gui.configdialog.ComponentConfigDialog;
+import info.openrocket.swing.gui.configdialog.ComponentInspectorPanel;
 import info.openrocket.swing.gui.customexpression.CustomExpressionDialog;
 import info.openrocket.swing.gui.export.SVGRocketPartsExporter;
 import info.openrocket.swing.gui.export.SvgOptionsDialog;
@@ -198,6 +199,8 @@ private static final Translator trans = Application.getTranslator();
 	private final DesignPanel designPanel;
 	private final FlightConfigurationPanel flightConfigurationPanel;
 	private final SimulationPanel simulationPanel;
+	/** The docked component inspector, or null if components are edited in a dialog */
+	private final ComponentInspectorPanel componentInspector;
 
 	private boolean showBananaForScaleInToolsMenu = false;
 	private JCheckBoxMenuItem bananaForScaleMenuItem = null;
@@ -271,7 +274,20 @@ private static final Translator trans = Application.getTranslator();
 		vertical.setResizeWeight(0.5);
 		vertical.setTopComponent(tabbedPane);
 		vertical.setBottomComponent(rocketpanel);
-		this.add(vertical);
+
+		//// The docked component inspector, right of everything else
+		final JSplitPane inspectorSplit;
+		if (((SwingPreferences) Application.getPreferences()).isDockedComponentInspector()) {
+			componentInspector = new ComponentInspectorPanel(document, componentSelectionModel);
+			inspectorSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, true, vertical, componentInspector);
+			inspectorSplit.setResizeWeight(1.0);
+			inspectorSplit.setOneTouchExpandable(true);
+			this.add(inspectorSplit);
+		} else {
+			componentInspector = null;
+			inspectorSplit = null;
+			this.add(vertical);
+		}
 
 		// Populate the popup menu
 		{
@@ -354,6 +370,9 @@ private static final Translator trans = Application.getTranslator();
 
 		this.validate();
 		vertical.setDividerLocation(0.4);
+		if (inspectorSplit != null) {
+			setInitialInspectorWidth(inspectorSplit);
+		}
 		designPanel.setInitialDividerLocation();
 		setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
 		addWindowListener(new WindowAdapter() {
@@ -385,7 +404,36 @@ private static final Translator trans = Application.getTranslator();
 	@Override
 	public void dispose() {
 		uninstallBananaAltKeyTracker();
+		if (componentInspector != null) {
+			componentInspector.dispose();
+		}
 		super.dispose();
+	}
+
+	/**
+	 * Give the docked component inspector the width the user last chose, and remember the width when it changes.
+	 * Must be called after the frame has been laid out.
+	 */
+	private static void setInitialInspectorWidth(JSplitPane inspectorSplit) {
+		SwingPreferences preferences = (SwingPreferences) Application.getPreferences();
+		int width = preferences.getComponentInspectorWidth();
+		if (width < 0 || width > inspectorSplit.getWidth()) {
+			width = ComponentInspectorPanel.getDefaultWidth(inspectorSplit.getWidth());
+		}
+		inspectorSplit.setDividerLocation(inspectorSplit.getWidth() - width - inspectorSplit.getDividerSize());
+		inspectorSplit.addPropertyChangeListener(JSplitPane.DIVIDER_LOCATION_PROPERTY, e -> {
+			if (inspectorSplit.isShowing()) {
+				preferences.setComponentInspectorWidth(inspectorSplit.getWidth() - inspectorSplit.getDividerLocation()
+						- inspectorSplit.getDividerSize());
+			}
+		});
+	}
+
+	/**
+	 * Returns the docked component inspector, or null if components are edited in a dialog.
+	 */
+	public ComponentInspectorPanel getComponentInspector() {
+		return componentInspector;
 	}
 
 	private void installBananaAltKeyTracker() {

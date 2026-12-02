@@ -172,6 +172,18 @@ public class GeneralPreferencesPanel extends PreferencesPanel {
         });
         this.add(partsLibraryAutoOpenBox, "spanx, wrap");
 
+		//// Edit components in a docked inspector
+		final JCheckBox dockedInspectorBox = new JCheckBox(trans.get("pref.dlg.checkbox.DockedComponentInspector"));
+		dockedInspectorBox.setToolTipText(trans.get("pref.dlg.checkbox.DockedComponentInspector.ttip"));
+		dockedInspectorBox.setSelected(preferences.isDockedComponentInspector());
+		dockedInspectorBox.addItemListener(new ItemListener() {
+			@Override
+			public void itemStateChanged(ItemEvent e) {
+				preferences.setDockedComponentInspector(e.getStateChange() == ItemEvent.SELECTED);
+			}
+		});
+		this.add(dockedInspectorBox, "spanx, wrap");
+
 		// Preference buttons
 		JPanel buttonPanel = new JPanel(new MigLayout("fillx, ins 0"));
 

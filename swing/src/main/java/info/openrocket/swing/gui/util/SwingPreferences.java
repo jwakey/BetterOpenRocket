@@ -76,6 +76,8 @@ public class SwingPreferences extends ApplicationPreferences {
 	public static final String LOCK_CLICK_DRAG_ROTATION = "LockClickDragRotation";
 	public static final String AUTO_OPEN_PARTS_LIBRARY = "AutoOpenPartsLibrary";
 	public static final String UPDATE_ROCKET_WHILE_DRAGGING_POINT = "UpdateRocketWhileDraggingPoint";
+	public static final String DOCKED_COMPONENT_INSPECTOR = "DockedComponentInspector";
+	public static final String COMPONENT_INSPECTOR_WIDTH = "ComponentInspectorWidth";
 	
 	// Default design view display colors
 	public static final String DEFAULT_2D_BACKGROUND_COLOR = "DesignView.default2DBackgroundColor";
@@ -753,6 +755,29 @@ public class SwingPreferences extends ApplicationPreferences {
 
 	public boolean isAutoOpenPartsLibrary() {
 		return getBoolean(AUTO_OPEN_PARTS_LIBRARY, true);
+	}
+
+	/**
+	 * Whether components are edited in an inspector docked in the main window, instead of in a separate dialog.
+	 * Takes effect for windows opened after the change.
+	 */
+	public boolean isDockedComponentInspector() {
+		return getBoolean(DOCKED_COMPONENT_INSPECTOR, true);
+	}
+
+	public void setDockedComponentInspector(boolean docked) {
+		putBoolean(DOCKED_COMPONENT_INSPECTOR, docked);
+	}
+
+	/**
+	 * The width of the docked component inspector, or -1 if the user has not resized it.
+	 */
+	public int getComponentInspectorWidth() {
+		return getInt(COMPONENT_INSPECTOR_WIDTH, -1);
+	}
+
+	public void setComponentInspectorWidth(int width) {
+		putInt(COMPONENT_INSPECTOR_WIDTH, width);
 	}
 	
 	/**
