@@ -101,7 +101,7 @@ final class FlightPlaybackDialog extends JDialog {
 				var marks = new Hashtable<Integer, JLabel>();
 				for (var frame : frames) {
 					var tick = new JLabel("\u25b2");
-					String time = UnitGroup.UNITS_TIME.toStringUnit(frame.time());
+					String time = UnitGroup.UNITS_SHORT_TIME.toStringUnit(frame.time());
 					tick.setToolTipText(time);
 					tick.getAccessibleContext().setAccessibleName(time);
 					marks.put(sliderPosition(frame.time()), tick);
