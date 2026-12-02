@@ -379,17 +379,15 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 			contents.add(tabbedPane.getComponentAt(i));
 			tips.add(tabbedPane.getToolTipTextAt(i));
 		}
+		PlacementPanel placement = findPlacementPanel(tabbedPane);
 		tabbedPane.removeAll();
 
 		for (int i = 0; i < contents.size(); i++) {
 			addSection(titles.get(i), contents.get(i), tips.get(i));
-			if (i == 0) {
-				PlacementPanel placement = findPlacementPanel(contents.get(0));
-				if (placement != null) {
-					placement.getParent().remove(placement);
-					placement.useSentenceForm();
-					addSection(trans.get("PlacementPanel.title.Placement"), placement, null);
-				}
+			if (i == 0 && placement != null) {
+				placement.getParent().remove(placement);
+				placement.useSentenceForm();
+				addSection(trans.get("PlacementPanel.title.Placement"), placement, null);
 			}
 		}
 

@@ -46,6 +46,8 @@ import info.openrocket.core.rocketcomponent.BodyTube;
 import info.openrocket.core.rocketcomponent.EllipticalFinSet;
 import info.openrocket.core.rocketcomponent.FinSet;
 import info.openrocket.core.rocketcomponent.NoseCone;
+import info.openrocket.core.rocketcomponent.ParallelStage;
+import info.openrocket.core.rocketcomponent.PodSet;
 import info.openrocket.core.rocketcomponent.RailButton;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.rocketcomponent.RocketComponent;
@@ -258,6 +260,17 @@ class ComponentInspectorPanelTest extends BaseTestCase {
 	}
 
 	@Test
+	void parallelStageHasAPlacementSectionAfterSeparation() throws Exception {
+		Rocket rocket = TestRockets.makeFalcon9Heavy();
+		ComponentInspectorPanel inspector = inspect(rocket, first(rocket, ParallelStage.class));
+		onEdt(() -> {
+			List<CollapsiblePanel> sections = descendants(inspector.getConfigurator(), CollapsiblePanel.class);
+			PlacementPanel placement = descendants(sections.get(1), PlacementPanel.class).get(0);
+			assertNotNull(placement.getSentence());
+		});
+	}
+
+	@Test
 	void sectionExpandedStateIsRemembered() throws Exception {
 		Rocket rocket = makeRocketWithTwoBodyTubes();
 		List<BodyTube> tubes = all(rocket, BodyTube.class);
@@ -369,6 +382,7 @@ class ComponentInspectorPanelTest extends BaseTestCase {
 		tube.addChild(new TubeFinSet());
 		tube.addChild(new EllipticalFinSet());
 		tube.addChild(new RailButton());
+		tube.addChild(new PodSet());
 		tube.addChild(new Streamer());
 		return rocket;
 	}
