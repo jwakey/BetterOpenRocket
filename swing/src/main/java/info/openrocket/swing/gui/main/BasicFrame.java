@@ -1,6 +1,8 @@
 package info.openrocket.swing.gui.main;
 
 import java.awt.AWTEvent;
+import java.awt.BorderLayout;
+import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.awt.EventQueue;
 import java.awt.GraphicsConfiguration;
@@ -83,6 +85,7 @@ import info.openrocket.core.appearance.DecalImage;
 import info.openrocket.core.arch.SystemInfo;
 import info.openrocket.core.document.OpenRocketDocument;
 import info.openrocket.core.document.OpenRocketDocumentFactory;
+import info.openrocket.core.document.Simulation;
 import info.openrocket.core.document.StorageOptions;
 import info.openrocket.core.document.StorageOptions.FileType;
 import info.openrocket.core.document.events.DocumentChangeEvent;
@@ -134,6 +137,9 @@ import info.openrocket.swing.gui.figure3d.thumbnail.RocketThumbnail;
 import info.openrocket.swing.gui.help.tours.GuidedTourSelectionDialog;
 import info.openrocket.swing.gui.main.componenttree.ComponentTree;
 import info.openrocket.swing.gui.scalefigure.RocketPanel;
+import info.openrocket.swing.gui.plot.analysis.FlightAnalysisDialog;
+import info.openrocket.swing.gui.plot.analysis.FlightAnalysisPanel;
+import info.openrocket.swing.gui.theme.WorkspaceStyle;
 import info.openrocket.swing.gui.util.DummyFrameMenuOSX;
 import info.openrocket.swing.gui.util.FileHelper;
 import info.openrocket.swing.gui.util.GUIUtil;
@@ -148,7 +154,7 @@ import info.openrocket.swing.gui.figureelements.BananaForScale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public class BasicFrame extends JFrame {
+public class BasicFrame extends JFrame implements FlightAnalysisDialog.Host {
 	private static final long serialVersionUID = 948877655223365313L;
 
 private static final Logger log = LoggerFactory.getLogger(BasicFrame.class);
@@ -165,6 +171,8 @@ private static final Translator trans = Application.getTranslator();
 	public static final int DESIGN_TAB = 0;
 	public static final int FLIGHT_CONFIGURATION_TAB = 1;
 	public static final int SIMULATION_TAB = 2;
+	/** {@link #getSelectedTab()} in the shell's Flight and Site workspaces, which have no tab */
+	public static final int OTHER_WORKSPACE = 3;
 	private int previousTab = DESIGN_TAB;
 
 	private static final int CASCADE_OFFSET_X = 30;
@@ -202,7 +210,21 @@ private static final Translator trans = Application.getTranslator();
 	/** Actions available for rocket modifications */
 	private final RocketActions actions;
 
+	/** The tree and add buttons above the drawing, or null in the workspace shell */
 	private final DesignPanel designPanel;
+	/** Whether this window uses the workspace shell: a header above one workspace at a time, instead of tabs */
+	private final boolean shell;
+	/** The shell's header, or null without the shell */
+	private WorkspaceHeader header;
+	/** The shell's workspaces, one card each, or null without the shell */
+	private JPanel workspaceCards;
+	private Workspace workspace = Workspace.DESIGN;
+	/** The shell's outline column, or null without the shell */
+	private OutlinePanel outline;
+	/** The shell's Flight workspace, or null without the shell */
+	private FlightAnalysisPanel flightAnalysis;
+	/** The shell's Configurations workspace, with room on the right for the motor picker, or null */
+	private JSplitPane configurationsSplit;
 	private final FlightConfigurationPanel flightConfigurationPanel;
 	private final SimulationPanel simulationPanel;
 	/** The docked component inspector, or null if components are edited in a dialog */
@@ -266,84 +288,95 @@ private static final Translator trans = Application.getTranslator();
 			tree.setSelectionModel(componentSelectionModel);
 		}
 
-		designPanel = new DesignPanel(this, document, tree);
+		shell = ((SwingPreferences) prefs).isWorkspaceShellEnabled();
 		flightConfigurationPanel = new FlightConfigurationPanel(this, document);
-		tabbedPane = new JTabbedPane();
-		tabbedPane.addTab(trans.get("BasicFrame.tab.Rocketdesign"), null, designPanel);
-		if (((SwingPreferences) prefs).isConfigurationMatrixEnabled()) {
-			flightWorkspace = new JTabbedPane();
-			matrix = new ConfigurationMatrix(this, document);
-			flightWorkspace.addTab(trans.get("Matrix.title"), matrix);
-			flightWorkspace.addTab(trans.get("BasicFrame.tab.Flightconfig"), flightConfigurationPanel);
-			flightWorkspace.addTab(trans.get("BasicFrame.tab.Flightsim"), simulationPanel);
-			tabbedPane.addTab(trans.get("Matrix.workspace"), flightWorkspace);
-			flightWorkspace.addChangeListener(this::stateChanged);
-		} else {
-			tabbedPane.addTab(trans.get("BasicFrame.tab.Flightconfig"), null, flightConfigurationPanel);
-			tabbedPane.addTab(trans.get("BasicFrame.tab.Flightsim"), null, simulationPanel);
-		}
 
-		//	Add change listener to catch when the tabs are changed.  This is to run simulations
-		//	automatically when the simulation tab is selected.
-		tabbedPane.addChangeListener(new BasicFrame_changeAdapter(this));
-
-		////  Bottom segment, rocket figure
+		////  The rocket figure
 		rocketpanel = new RocketPanel(document, this);
 		rocketpanel.setSelectionModel(tree.getSelectionModel());
 		if (((SwingPreferences) Application.getPreferences()).isCommandBarEnabled()) {
 			rocketpanel.getFigure().setTransferHandler(new PartDrop(document, componentSelectionModel));
 		}
 
-		//// The main vertical split pane
-		JSplitPane vertical = new JSplitPane(JSplitPane.VERTICAL_SPLIT, true);
-		vertical.setResizeWeight(0.5);
-		vertical.setTopComponent(tabbedPane);
-		vertical.setBottomComponent(rocketpanel);
-
-		//// The docked component inspector, right of everything else
-		if (((SwingPreferences) Application.getPreferences()).isDockedComponentInspector()) {
-			componentInspector = new ComponentInspectorPanel(document, componentSelectionModel);
-			componentInspector.setContributionSource(rocketpanel);
-			inspectorSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, true, vertical, componentInspector);
-			inspectorSplit.setResizeWeight(1.0);
-			inspectorSplit.setOneTouchExpandable(true);
-			this.add(inspectorSplit);
+		JSplitPane vertical = null;
+		if (shell) {
+			designPanel = null;
+			buildWorkspaceShell();
+			componentInspector = shellInspector;
+			inspectorSplit = shellInspectorSplit;
 		} else {
-			componentInspector = null;
-			inspectorSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, true, vertical, null);
-			inspectorSplit.setResizeWeight(1.0);
-			inspectorSplit.setDividerSize(0);
-			this.add(inspectorSplit);
-		}
+			designPanel = new DesignPanel(this, document, tree);
+			tabbedPane = new JTabbedPane();
+			tabbedPane.addTab(trans.get("BasicFrame.tab.Rocketdesign"), null, designPanel);
+			if (((SwingPreferences) prefs).isConfigurationMatrixEnabled()) {
+				flightWorkspace = new JTabbedPane();
+				matrix = new ConfigurationMatrix(this, document);
+				flightWorkspace.addTab(trans.get("Matrix.title"), matrix);
+				flightWorkspace.addTab(trans.get("BasicFrame.tab.Flightconfig"), flightConfigurationPanel);
+				flightWorkspace.addTab(trans.get("BasicFrame.tab.Flightsim"), simulationPanel);
+				tabbedPane.addTab(trans.get("Matrix.workspace"), flightWorkspace);
+				flightWorkspace.addChangeListener(this::stateChanged);
+			} else {
+				tabbedPane.addTab(trans.get("BasicFrame.tab.Flightconfig"), null, flightConfigurationPanel);
+				tabbedPane.addTab(trans.get("BasicFrame.tab.Flightsim"), null, simulationPanel);
+			}
 
-		// Give the matrix its own workspace; restore the design dividers when leaving it.
-		if (flightWorkspace != null) {
-			ChangeListener matrixLayout = new ChangeListener() {
-				private int drawingDivider;
-				private int sideDivider;
-				private final int dividerSize = vertical.getDividerSize();
+			//	Add change listener to catch when the tabs are changed.  This is to run simulations
+			//	automatically when the simulation tab is selected.
+			tabbedPane.addChangeListener(new BasicFrame_changeAdapter(this));
 
-				@Override
-				public void stateChanged(ChangeEvent event) {
-					boolean showDesign = !isConfigurationMatrixSelected();
-					if (rocketpanel.isVisible() == showDesign) return;
-					closeMotorPicker();
-					if (!showDesign) {
-						drawingDivider = vertical.getDividerLocation();
-						if (componentInspector != null) sideDivider = inspectorSplit.getDividerLocation();
+			//// The main vertical split pane
+			JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, true);
+			vertical = split;
+			split.setResizeWeight(0.5);
+			split.setTopComponent(tabbedPane);
+			split.setBottomComponent(rocketpanel);
+
+			//// The docked component inspector, right of everything else
+			if (((SwingPreferences) Application.getPreferences()).isDockedComponentInspector()) {
+				componentInspector = new ComponentInspectorPanel(document, componentSelectionModel);
+				componentInspector.setContributionSource(rocketpanel);
+				inspectorSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, true, vertical, componentInspector);
+				inspectorSplit.setResizeWeight(1.0);
+				inspectorSplit.setOneTouchExpandable(true);
+				this.add(inspectorSplit);
+			} else {
+				componentInspector = null;
+				inspectorSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, true, vertical, null);
+				inspectorSplit.setResizeWeight(1.0);
+				inspectorSplit.setDividerSize(0);
+				this.add(inspectorSplit);
+			}
+
+			// Give the matrix its own workspace; restore the design dividers when leaving it.
+			if (flightWorkspace != null) {
+				ChangeListener matrixLayout = new ChangeListener() {
+					private int drawingDivider;
+					private int sideDivider;
+					private final int dividerSize = split.getDividerSize();
+
+					@Override
+					public void stateChanged(ChangeEvent event) {
+						boolean showDesign = !isConfigurationMatrixSelected();
+						if (rocketpanel.isVisible() == showDesign) return;
+						closeMotorPicker();
+						if (!showDesign) {
+							drawingDivider = split.getDividerLocation();
+							if (componentInspector != null) sideDivider = inspectorSplit.getDividerLocation();
+						}
+						rocketpanel.setVisible(showDesign);
+						split.setDividerSize(showDesign ? dividerSize : 0);
+						split.setDividerLocation(showDesign ? drawingDivider : split.getHeight());
+						if (componentInspector != null) {
+							componentInspector.setVisible(showDesign);
+							inspectorSplit.setDividerSize(showDesign ? dividerSize : 0);
+							inspectorSplit.setDividerLocation(showDesign ? sideDivider : inspectorSplit.getWidth());
+						}
 					}
-					rocketpanel.setVisible(showDesign);
-					vertical.setDividerSize(showDesign ? dividerSize : 0);
-					vertical.setDividerLocation(showDesign ? drawingDivider : vertical.getHeight());
-					if (componentInspector != null) {
-						componentInspector.setVisible(showDesign);
-						inspectorSplit.setDividerSize(showDesign ? dividerSize : 0);
-						inspectorSplit.setDividerLocation(showDesign ? sideDivider : inspectorSplit.getWidth());
-					}
-				}
-			};
-			tabbedPane.addChangeListener(matrixLayout);
-			flightWorkspace.addChangeListener(matrixLayout);
+				};
+				tabbedPane.addChangeListener(matrixLayout);
+				flightWorkspace.addChangeListener(matrixLayout);
+			}
 		}
 
 		// Populate the popup menu
@@ -426,11 +459,18 @@ private static final Translator trans = Application.getTranslator();
 		GUIUtil.getUITheme().applyThemeToRootPane(getRootPane());
 
 		this.validate();
-		vertical.setDividerLocation(0.4);
+		if (vertical != null) {
+			vertical.setDividerLocation(0.4);
+		}
 		if (componentInspector != null) {
 			setInitialInspectorWidth(inspectorSplit);
 		}
-		designPanel.setInitialDividerLocation();
+		if (designPanel != null) {
+			designPanel.setInitialDividerLocation();
+		}
+		if (shell) {
+			setInitialOutlineWidth();
+		}
 		setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
 		addWindowListener(new WindowAdapter() {
 			@Override
@@ -458,9 +498,148 @@ private static final Translator trans = Application.getTranslator();
 		log.debug("BasicFrame instantiation complete");
 	}
 
+	/** The inspector split of the workspace shell, set while the shell is built */
+	private JSplitPane shellInspectorSplit;
+	/** The docked inspector of the workspace shell, set while the shell is built */
+	private ComponentInspectorPanel shellInspector;
+	/** The split between the outline and the drawing in the workspace shell */
+	private JSplitPane outlineSplit;
+
+	/**
+	 * Build the workspace shell: the header, and one card per workspace. The Design workspace has the outline,
+	 * the drawing with its strips, and the inspector side by side.
+	 */
+	private void buildWorkspaceShell() {
+		tabbedPane = null;
+		outline = new OutlinePanel(this, document, tree, componentSelectionModel);
+		shellInspector = new ComponentInspectorPanel(document, componentSelectionModel);
+		shellInspector.setWorkspaceLook(true);
+		shellInspector.setContributionSource(rocketpanel);
+
+		outlineSplit = workspaceSplit(outline, rocketpanel, 0);
+		shellInspectorSplit = workspaceSplit(outlineSplit, shellInspector, 1);
+
+		flightWorkspace = new JTabbedPane();
+		flightWorkspace.putClientProperty(com.formdev.flatlaf.FlatClientProperties.TABBED_PANE_TAB_TYPE,
+				com.formdev.flatlaf.FlatClientProperties.TABBED_PANE_TAB_TYPE_CARD);
+		if (((SwingPreferences) prefs).isConfigurationMatrixEnabled()) {
+			matrix = new ConfigurationMatrix(this, document);
+			flightWorkspace.addTab(trans.get("Matrix.title"), matrix);
+		}
+		flightWorkspace.addTab(trans.get("BasicFrame.tab.Flightconfig"), flightConfigurationPanel);
+		flightWorkspace.addTab(trans.get("BasicFrame.tab.Flightsim"), simulationPanel);
+		flightWorkspace.addChangeListener(this::stateChanged);
+		configurationsSplit = workspaceSplit(flightWorkspace, null, 1);
+		configurationsSplit.setDividerSize(0);
+
+		flightAnalysis = new FlightAnalysisPanel(document, true);
+
+		workspaceCards = new JPanel(new CardLayout());
+		workspaceCards.add(shellInspectorSplit, Workspace.DESIGN.name());
+		workspaceCards.add(flightAnalysis, Workspace.FLIGHT.name());
+		workspaceCards.add(configurationsSplit, Workspace.CONFIGURATIONS.name());
+		workspaceCards.add(new SiteWorkspacePanel(this, document), Workspace.SITE.name());
+
+		header = new WorkspaceHeader(document, this::showWorkspace, this::openCommandBar,
+				UndoRedoAction.newUndoAction(document),
+				CommandBarModel.getShortcutText(CommandBar.getKeyStroke()));
+		rocketpanel.setFlightStatusListener(header::setSimulationStatus);
+
+		JPanel root = new JPanel(new BorderLayout());
+		root.add(header, BorderLayout.NORTH);
+		root.add(workspaceCards, BorderLayout.CENTER);
+		this.add(root);
+		getRootPane().putClientProperty(DARK_TITLE_BAR, Boolean.TRUE);
+	}
+
+	/** Root pane property: draw the title bar in the color of the workspace header */
+	public static final String DARK_TITLE_BAR = WorkspaceStyle.Keys.HEADER;
+
+	/** A split between two columns of a workspace, with a thin divider */
+	private static JSplitPane workspaceSplit(java.awt.Component left, java.awt.Component right, double weight) {
+		JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, true, left, right);
+		split.setResizeWeight(weight);
+		split.setBorder(null);
+		split.setDividerSize(WorkspaceStyle.px(3));
+		split.putClientProperty(com.formdev.flatlaf.FlatClientProperties.STYLE,
+				"style: plain; background: $OR.ws.gutter");
+		return split;
+	}
+
+	/** Give the outline its width from the mockups, unless the window is too narrow for it. */
+	private void setInitialOutlineWidth() {
+		int width = WorkspaceStyle.px(280);
+		outlineSplit.setDividerLocation(Math.min(width, outlineSplit.getWidth() / 3));
+	}
+
+	/**
+	 * Show a workspace of the shell. Without the shell, selects the closest tab.
+	 */
+	public void showWorkspace(Workspace workspace) {
+		if (!shell) {
+			selectTab(switch (workspace) {
+				case DESIGN -> DESIGN_TAB;
+				case CONFIGURATIONS -> FLIGHT_CONFIGURATION_TAB;
+				default -> SIMULATION_TAB;
+			});
+			return;
+		}
+		if (this.workspace == workspace) {
+			return;
+		}
+		if (workspace != Workspace.CONFIGURATIONS) {
+			closeMotorPicker();
+		}
+		this.workspace = workspace;
+		if (workspace == Workspace.FLIGHT && flightAnalysis != null && !flightAnalysis.hasRuns()) {
+			// Start with the selected configuration's flights rather than empty plots
+			List<Simulation> flights = new ArrayList<>();
+			for (Simulation sim : document.getSimulations()) {
+				if (sim.getFlightConfigurationId().equals(document.getSelectedConfiguration().getId())) {
+					flights.add(sim);
+				}
+			}
+			if (!flights.isEmpty()) {
+				flightAnalysis.pin(flights.toArray(new Simulation[0]));
+			}
+		}
+		((CardLayout) workspaceCards.getLayout()).show(workspaceCards, workspace.name());
+		header.setWorkspace(workspace);
+		stateChanged(null);
+	}
+
+	/** Returns the shown workspace. */
+	public Workspace getWorkspace() {
+		if (shell) {
+			return workspace;
+		}
+		return switch (getSelectedTab()) {
+			case DESIGN_TAB -> Workspace.DESIGN;
+			default -> Workspace.CONFIGURATIONS;
+		};
+	}
+
+	/** Returns whether this window uses the workspace shell. */
+	public boolean isWorkspaceShell() {
+		return shell;
+	}
+
+	@Override
+	public boolean showFlightAnalysis(OpenRocketDocument document, Simulation... simulations) {
+		if (!shell || document != this.document) {
+			return false;
+		}
+		flightAnalysis.pin(simulations);
+		showWorkspace(Workspace.FLIGHT);
+		return true;
+	}
+
 	@Override
 	public void dispose() {
 		uninstallBananaAltKeyTracker();
+		if (flightAnalysis != null) {
+			flightAnalysis.dispose();
+		}
 		if (componentInspector != null) {
 			componentInspector.dispose();
 		}
@@ -504,6 +683,15 @@ private static final Translator trans = Application.getTranslator();
 
 	public void showMotorPicker(FlightConfigurationId id, List<MotorMount> mounts) {
 		if (mounts.isEmpty() || (id.equals(pickerConfiguration) && mounts.equals(pickerMounts))) return;
+		if (shell) {
+			pickerConfiguration = id;
+			pickerMounts = List.copyOf(mounts);
+			configurationsSplit.setRightComponent(new MotorPickerPanel(document, id, mounts, this::closeMotorPicker));
+			configurationsSplit.setDividerSize(WorkspaceStyle.px(3));
+			int width = configurationsSplit.getWidth();
+			configurationsSplit.setDividerLocation(width - Math.min(width / 3, WorkspaceStyle.px(420)));
+			return;
+		}
 		if (pickerConfiguration == null) beforePickerDivider = inspectorSplit.getDividerLocation();
 		pickerConfiguration = id;
 		pickerMounts = List.copyOf(mounts);
@@ -514,6 +702,13 @@ private static final Translator trans = Application.getTranslator();
 
 	void closeMotorPicker() {
 		if (pickerConfiguration == null) return;
+		if (shell) {
+			configurationsSplit.setRightComponent(null);
+			configurationsSplit.setDividerSize(0);
+			pickerConfiguration = null;
+			pickerMounts = List.of();
+			return;
+		}
 		inspectorSplit.setRightComponent(componentInspector);
 		boolean showInspector = componentInspector != null && !isConfigurationMatrixSelected();
 		if (componentInspector != null) componentInspector.setVisible(showInspector);
@@ -1079,6 +1274,19 @@ private static final Translator trans = Application.getTranslator();
 		////	Help
 		generateHelpMenu(menubar, this);
 
+		if (shell) {
+			// The menus sit in the dark title bar above the workspace header
+			menubar.putClientProperty(com.formdev.flatlaf.FlatClientProperties.STYLE,
+					"hoverBackground: $OR.ws.header.control; selectionBackground: $OR.ws.header.control;"
+							+ " selectionForeground: $OR.ws.header.text; underlineSelectionColor: $OR.ws.accent");
+			for (int i = 0; i < menubar.getMenuCount(); i++) {
+				JMenu menu = menubar.getMenu(i);
+				if (menu != null) {
+					menu.putClientProperty(com.formdev.flatlaf.FlatClientProperties.STYLE,
+							"foreground: $OR.ws.header.nav; selectionForeground: $OR.ws.header.text");
+				}
+			}
+		}
 		this.setJMenuBar(menubar);
 	}
 
@@ -1598,6 +1806,17 @@ private static final Translator trans = Application.getTranslator();
 	 * @param tab	one of {@link #DESIGN_TAB}, {@link #FLIGHT_CONFIGURATION_TAB} or {@link #SIMULATION_TAB}.
 	 */
 	public void selectTab(int tab) {
+		if (shell) {
+			if (tab == DESIGN_TAB) {
+				showWorkspace(Workspace.DESIGN);
+				return;
+			}
+			java.awt.Component page = tab == SIMULATION_TAB ? simulationPanel
+					: matrix != null ? matrix : flightConfigurationPanel;
+			flightWorkspace.setSelectedComponent(page);
+			showWorkspace(Workspace.CONFIGURATIONS);
+			return;
+		}
 		if (flightWorkspace != null && tab != DESIGN_TAB) {
 			flightWorkspace.setSelectedComponent(tab == SIMULATION_TAB ? simulationPanel : matrix);
 			tabbedPane.setSelectedComponent(flightWorkspace);
@@ -1607,11 +1826,22 @@ private static final Translator trans = Application.getTranslator();
 	}
 
 	public boolean isConfigurationMatrixSelected() {
+		if (shell) {
+			return workspace == Workspace.CONFIGURATIONS && matrix != null
+					&& flightWorkspace.getSelectedComponent() == matrix;
+		}
 		return flightWorkspace != null && tabbedPane.getSelectedComponent() == flightWorkspace
 				&& flightWorkspace.getSelectedComponent() == matrix;
 	}
 
 	public int getSelectedTab() {
+		if (shell) {
+			if (workspace == Workspace.CONFIGURATIONS) {
+				return flightWorkspace.getSelectedComponent() == simulationPanel ? SIMULATION_TAB
+						: FLIGHT_CONFIGURATION_TAB;
+			}
+			return workspace == Workspace.DESIGN ? DESIGN_TAB : OTHER_WORKSPACE;
+		}
 		if (flightWorkspace != null && tabbedPane.getSelectedComponent() == flightWorkspace
 				&& flightWorkspace.getSelectedComponent() == simulationPanel) {
 			return SIMULATION_TAB;
@@ -2729,7 +2959,11 @@ private static final Translator trans = Application.getTranslator();
 		previousTab = tab;
 		switch (tab) {
 			case DESIGN_TAB:
-				designPanel.takeTheSpotlight();
+				if (designPanel != null) {
+					designPanel.takeTheSpotlight();
+				} else {
+					tree.requestFocusInWindow();
+				}
 				break;
 			case FLIGHT_CONFIGURATION_TAB:
 				if (isConfigurationMatrixSelected()) {

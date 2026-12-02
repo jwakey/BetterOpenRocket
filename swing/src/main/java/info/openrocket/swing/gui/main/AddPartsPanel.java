@@ -12,6 +12,7 @@ import java.util.Locale;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JTextArea;
 import javax.swing.Scrollable;
 import javax.swing.SwingConstants;
 import javax.swing.tree.TreePath;
@@ -27,6 +28,7 @@ import info.openrocket.core.startup.Application;
 import info.openrocket.swing.gui.main.ComponentInserter.PartType;
 import info.openrocket.swing.gui.main.ComponentInserter.Placement;
 import info.openrocket.swing.gui.theme.UITheme;
+import info.openrocket.swing.gui.theme.WorkspaceStyle;
 import net.miginfocom.swing.MigLayout;
 
 /**
@@ -53,32 +55,71 @@ public class AddPartsPanel extends JPanel implements Scrollable {
 	private RocketComponent shownComponent;
 	private String shownName;
 	private int columns = 0;
+	/** Whether this is the outline's compact list: text buttons in three columns and a hint instead of a button */
+	private final boolean compact;
 
 	/**
 	 * @param openCommandBar opens the command bar, for the parts and commands this list leaves out
 	 */
 	public AddPartsPanel(OpenRocketDocument document, TreeSelectionModel selectionModel, Runnable openCommandBar) {
-		super(new MigLayout("fillx, ins 6 8 8 8, hidemode 3", "[grow]"));
+		this(document, selectionModel, openCommandBar, false);
+	}
+
+	/**
+	 * @param openCommandBar opens the command bar, for the parts and commands this list leaves out
+	 * @param compact	whether to show the outline's compact list: text buttons in three columns, and a hint that
+	 * 					names the command bar's shortcut instead of a button
+	 */
+	public AddPartsPanel(OpenRocketDocument document, TreeSelectionModel selectionModel, Runnable openCommandBar,
+			boolean compact) {
+		super(new MigLayout(compact ? "fillx, ins 0, gapy 8, hidemode 3" : "fillx, ins 6 8 8 8, hidemode 3",
+				"[grow]"));
 		this.document = document;
 		this.selectionModel = selectionModel;
+		this.compact = compact;
+		setOpaque(!compact);
 
 		for (JLabel title : List.of(insideTitle, nextToTitle)) {
-			title.setForeground(UITheme.getColor(UITheme.Keys.TEXT_DIM));
-			title.setFont(title.getFont().deriveFont(Font.BOLD));
+			if (compact) {
+				title.setFont(WorkspaceStyle.capsFont(10.5f));
+				title.setForeground(WorkspaceStyle.color(WorkspaceStyle.Keys.MUTED));
+			} else {
+				title.setForeground(UITheme.getColor(UITheme.Keys.TEXT_DIM));
+				title.setFont(title.getFont().deriveFont(Font.BOLD));
+			}
 		}
 		nothingInside.setForeground(UITheme.getColor(UITheme.Keys.TEXT_DIM));
+		if (compact) {
+			insideButtons.setOpaque(false);
+			nextToButtons.setOpaque(false);
+			nothingInside.setFont(WorkspaceStyle.ui(11.5f));
+			nothingInside.setForeground(WorkspaceStyle.color(WorkspaceStyle.Keys.MUTED));
+		}
 
 		add(insideTitle, "wrap");
 		add(insideButtons, "growx, wrap");
 		add(nothingInside, "wrap");
-		add(nextToTitle, "gaptop unrel, wrap");
+		add(nextToTitle, compact ? "gaptop 4, wrap" : "gaptop unrel, wrap");
 		add(nextToButtons, "growx, wrap");
 
-		JButton commandBar = new JButton(String.format(trans.get("AddParts.openCommandBar"),
-				CommandBarModel.getShortcutText(CommandBar.getKeyStroke())));
-		commandBar.setHorizontalAlignment(SwingConstants.LEFT);
-		commandBar.addActionListener(e -> openCommandBar.run());
-		add(commandBar, "gaptop unrel, growx, wrap");
+		String shortcut = CommandBarModel.getShortcutText(CommandBar.getKeyStroke());
+		if (compact) {
+			JTextArea hint = new JTextArea(String.format(trans.get("AddParts.hint"), shortcut));
+			hint.setEditable(false);
+			hint.setFocusable(false);
+			hint.setOpaque(false);
+			hint.setLineWrap(true);
+			hint.setWrapStyleWord(true);
+			hint.setFont(WorkspaceStyle.ui(11.5f));
+			hint.setForeground(WorkspaceStyle.color(WorkspaceStyle.Keys.MUTED));
+			hint.setBorder(null);
+			add(hint, "growx, w 10:10:max, wrap");
+		} else {
+			JButton commandBar = new JButton(String.format(trans.get("AddParts.openCommandBar"), shortcut));
+			commandBar.setHorizontalAlignment(SwingConstants.LEFT);
+			commandBar.addActionListener(e -> openCommandBar.run());
+			add(commandBar, "gaptop unrel, growx, wrap");
+		}
 
 		selectionModel.addTreeSelectionListener(e -> update());
 		ComponentChangeListener changeListener = e -> update();
@@ -147,6 +188,7 @@ public class AddPartsPanel extends JPanel implements Scrollable {
 		List<PartType> inside = getPartsInside(context);
 		List<PartType> nextTo = getPartsNextTo(context);
 		insideTitle.setText(String.format(trans.get("AddParts.Into"), name).toUpperCase(Locale.getDefault()));
+		insideTitle.setVisible(!compact || !inside.isEmpty());
 		nothingInside.setText(String.format(trans.get("AddParts.Nothing"), name));
 		nothingInside.setVisible(inside.isEmpty());
 		nextToTitle.setText(String.format(trans.get("AddParts.NextTo"), name).toUpperCase(Locale.getDefault()));
@@ -164,10 +206,15 @@ public class AddPartsPanel extends JPanel implements Scrollable {
 
 	private void fill(JPanel panel, List<PartType> parts) {
 		panel.removeAll();
-		panel.setLayout(new MigLayout("ins 0, gap " + GAP));
+		panel.setLayout(new MigLayout("ins 0, gap " + gap()));
 		for (PartType part : parts) {
-			JButton button = new JButton(part.getName(), ComponentIcons.getSmallIcon(part.getComponentClass()));
-			button.setHorizontalAlignment(SwingConstants.LEFT);
+			JButton button;
+			if (compact) {
+				button = WorkspaceStyle.toolButton(new JButton(part.getName()), 11.5f);
+			} else {
+				button = new JButton(part.getName(), ComponentIcons.getSmallIcon(part.getComponentClass()));
+				button.setHorizontalAlignment(SwingConstants.LEFT);
+			}
 			button.putClientProperty("part", part);
 			PartDrop.enableDrag(button, part);
 			button.setToolTipText(trans.get("AddParts.dragTip"));
@@ -177,14 +224,18 @@ public class AddPartsPanel extends JPanel implements Scrollable {
 		}
 	}
 
-	/** Wraps the buttons into as many equal columns as fit the width. */
+	private int gap() {
+		return compact ? WorkspaceStyle.px(4) : GAP;
+	}
+
+	/** Wraps the buttons into as many equal columns as fit the width; the compact list always has three. */
 	private void layoutButtons() {
 		int widest = 1;
 		for (JButton button : buttons) {
 			widest = Math.max(widest, button.getPreferredSize().width);
 		}
 		int available = getWidth() - 20;
-		int fit = available <= 0 ? 2 : Math.max(1, (available + GAP) / (widest + GAP));
+		int fit = compact ? 3 : available <= 0 ? 2 : Math.max(1, (available + GAP) / (widest + GAP));
 		if (fit == columns) {
 			return;
 		}
@@ -192,9 +243,11 @@ public class AddPartsPanel extends JPanel implements Scrollable {
 		for (JPanel panel : List.of(insideButtons, nextToButtons)) {
 			StringBuilder columnConstraints = new StringBuilder();
 			for (int i = 0; i < columns; i++) {
-				columnConstraints.append("[fill, sizegroup addparts]");
+				columnConstraints.append(compact ? "[fill, grow, sizegroup addparts, 10:10:max]"
+						: "[fill, sizegroup addparts]");
 			}
-			((MigLayout) panel.getLayout()).setLayoutConstraints("ins 0, gap " + GAP + ", wrap " + columns);
+			((MigLayout) panel.getLayout()).setLayoutConstraints("ins 0, gap " + gap() + ", wrap " + columns
+					+ (compact ? ", fillx" : ""));
 			((MigLayout) panel.getLayout()).setColumnConstraints(columnConstraints.toString());
 			panel.revalidate();
 		}
