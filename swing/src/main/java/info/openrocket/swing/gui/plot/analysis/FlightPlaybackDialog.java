@@ -23,6 +23,7 @@ import info.openrocket.core.simulation.FlightDataType;
 import info.openrocket.core.simulation.FlightEvent;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.unit.UnitGroup;
+import info.openrocket.core.util.StringUtils;
 import info.openrocket.swing.gui.figure3d.RocketFigure3d;
 import info.openrocket.swing.gui.figure3d.animation.PlaybackClock;
 import info.openrocket.swing.gui.util.GUIUtil;
@@ -228,6 +229,9 @@ final class FlightPlaybackDialog extends JDialog {
 	}
 
 	private String phaseAt(double time) {
+		if (time > scene.branch().getLast(FlightDataType.TYPE_TIME)) {
+			return StringUtils.escapeHtml(scene.branch().getName()) + " / " + FlightEvent.Type.SIMULATION_END;
+		}
 		String phase = "Launch";
 		for (FlightEvent event : scene.branch().getEvents()) {
 			if (event.getTime() > time) continue;

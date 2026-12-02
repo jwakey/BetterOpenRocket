@@ -118,6 +118,8 @@ final class FlightPlaybackScene implements RocketFigure3d.FlightView {
 				object.applyPoseAtTime(t);
 			}
 		}
+		// Playback cameras frame the moving rocket; the design window frames a stationary side view.
+		scene.getCameraController().setZoomFitting(false);
 		Camera camera = scene.getCameraController().getCamera();
 		Vector3f p = main.getPosition(t);
 		Vector3f direction = axis(t);
