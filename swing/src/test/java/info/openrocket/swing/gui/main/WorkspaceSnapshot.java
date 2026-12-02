@@ -75,6 +75,24 @@ public final class WorkspaceSnapshot {
 		OpenRocketDocument document = new GeneralRocketLoader(ork).load();
 		document.setFile(ork);
 		document.setSaved(true);
+		String dispersion = System.getProperty("snapshot.dispersion");
+		if (dispersion != null && !dispersion.isBlank()) {
+			// Run a landing dispersion of the selected flight first, so the Site workspace has results to show
+			var config = document.getSelectedConfiguration().getId();
+			for (var sim : document.getSimulations()) {
+				if (sim.getFlightConfigurationId().equals(config)) {
+					var defaults = info.openrocket.swing.gui.simulation.LandingDispersionDialog.defaultSettings(4471);
+					var builder = info.openrocket.core.simulation.montecarlo.MonteCarloSettings.builder()
+							.runCount(Integer.parseInt(dispersion.trim())).seed(defaults.getSeed())
+							.threadCount(defaults.getThreadCount());
+					defaults.getUncertainties().forEach(builder::uncertainty);
+					var result = new info.openrocket.core.simulation.montecarlo.MonteCarloSimulationRunner()
+							.run(sim, builder.build());
+					info.openrocket.swing.gui.simulation.LandingDispersionAnalysisCache.put(sim, result);
+					break;
+				}
+			}
+		}
 		BasicFrame[] frame = new BasicFrame[1];
 		SwingUtilities.invokeAndWait(() -> {
 			frame[0] = new BasicFrame(document);

@@ -128,6 +128,7 @@ tasks.register('snapshot', JavaExec) {
     systemProperty 'openrocket.debug.prefs.node', 'OpenRocket-snapshot'
     systemProperty 'snapshot.workspaces', project.findProperty('workspaces') ?: ''
     systemProperty 'snapshot.select', project.findProperty('select') ?: ''
+    systemProperty 'snapshot.dispersion', project.findProperty('dispersion') ?: ''
     args = [project.findProperty('ork') ?: '', project.findProperty('out') ?: "${buildDir}/snapshots"]
 }
 
