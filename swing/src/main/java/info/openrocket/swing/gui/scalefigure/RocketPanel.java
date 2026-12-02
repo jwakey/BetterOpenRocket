@@ -1642,17 +1642,23 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		// Stop previous computation (if any)
 		stopBackgroundSimulation();
 
+		boolean matrixActive = basicFrame != null && basicFrame.isConfigurationMatrixSelected();
 		// Check that configuration has motors
 		if (!curConfig.hasMotors()) {
 			extraText.setSimulation(null);
 			extraText.setFlightData(FlightData.NaN_DATA);
 			extraText.setCalculatingData(false);
+			if (matrixActive) {
+				updateSims(true);
+			}
 			refreshFlightResults();
 			return;
 		}
 
 		// Update simulations
-		if (Application.getPreferences().getAutoRunSimulations()) {
+		if (matrixActive) {
+			updateSims(true);
+		} else if (Application.getPreferences().getAutoRunSimulations()) {
 			// Update only current flight config simulation when you are not in the simulations tab
 			updateSims(this.basicFrame != null && this.basicFrame.getSelectedTab() == BasicFrame.SIMULATION_TAB);
 		} else {
@@ -1676,6 +1682,16 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 				break;
 			}
 		}
+	}
+
+	public void refreshConfigurationFlights() {
+		if (((SwingPreferences) Application.getPreferences()).computeFlightInBackground()) {
+			updateSims(true);
+		}
+	}
+
+	public boolean isFlightQueued(Simulation sim) {
+		return backgroundSimulationWorker != null && backgroundSimulationWorker.sims.contains(sim);
 	}
 
 	/**
@@ -1786,7 +1802,7 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		contributionListeners.remove(listener);
 	}
 
-	private static Map<FlightResultsStrip.Limit, Double> flightLimits(SwingPreferences preferences) {
+	static Map<FlightResultsStrip.Limit, Double> flightLimits(SwingPreferences preferences) {
 		Map<FlightResultsStrip.Limit, Double> limits = new EnumMap<>(FlightResultsStrip.Limit.class);
 		limits.put(FlightResultsStrip.Limit.RAIL_EXIT, preferences.getFlightLimitMinRailExit());
 		limits.put(FlightResultsStrip.Limit.MIN_STABILITY, preferences.getFlightLimitMinStability());

@@ -765,6 +765,14 @@ public class SwingPreferences extends ApplicationPreferences {
 		return getBoolean(DOCKED_COMPONENT_INSPECTOR, true);
 	}
 
+	public boolean isConfigurationMatrixEnabled() {
+		return getBoolean("ConfigurationMatrix", true);
+	}
+
+	public void setConfigurationMatrixEnabled(boolean enabled) {
+		putBoolean("ConfigurationMatrix", enabled);
+	}
+
 	public boolean isFlightResultsStripEnabled() {
 		return getBoolean("FlightResultsStrip", true);
 	}
