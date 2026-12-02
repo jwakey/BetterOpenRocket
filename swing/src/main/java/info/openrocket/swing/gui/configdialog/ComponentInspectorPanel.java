@@ -36,7 +36,6 @@ import javax.swing.tree.TreeSelectionModel;
 
 import info.openrocket.core.document.OpenRocketDocument;
 import info.openrocket.core.l10n.Translator;
-import info.openrocket.core.rocketcomponent.AxialStage;
 import info.openrocket.core.rocketcomponent.ComponentChangeEvent;
 import info.openrocket.core.rocketcomponent.ComponentChangeListener;
 import info.openrocket.core.rocketcomponent.Rocket;
@@ -48,8 +47,9 @@ import info.openrocket.swing.gui.util.SwingPreferences;
 
 /**
  * Edits the selected components in a panel docked in the main window, as an alternative to
- * {@link ComponentConfigDialog}. It hosts the same {@link RocketComponentConfig} panels, without OK or Cancel:
- * edits apply immediately, and each visit to a field becomes one undo step.
+ * {@link ComponentConfigDialog}. It hosts the same {@link RocketComponentConfig} panels, with their tabs shown as
+ * collapsible sections in one column and without OK or Cancel: edits apply immediately, and each visit to a field
+ * becomes one undo step.
  * <p>
  * Selecting several components of the same type edits them together, like a multi-component edit in the dialog.
  * The other selected components are attached to the first as config listeners, which repeat every change made to it.
@@ -81,7 +81,6 @@ public class ComponentInspectorPanel extends JPanel implements ComponentChangeLi
 	private List<RocketComponent> otherComponents = new ArrayList<>();
 	private boolean configListenersAttached = false;
 	private List<UUID> shownIDs = new ArrayList<>();
-	private String selectedTabName = null;
 
 	private boolean rebuildScheduled = false;
 	private boolean structureChanged = false;
@@ -212,7 +211,6 @@ public class ComponentInspectorPanel extends JPanel implements ComponentChangeLi
 			return;
 		}
 
-		RocketComponent previous = component;
 		removeConfigurator();
 
 		if (selected.isEmpty()) {
@@ -226,8 +224,8 @@ public class ComponentInspectorPanel extends JPanel implements ComponentChangeLi
 			// The panel decides from the config listeners which fields to show, so attach them while building it
 			attachConfigListeners();
 			configurator = ComponentConfigDialog.createConfigPanel(document, component, null);
+			configurator.showTabsAsSections();
 			configurator.updateFields();
-			restoreSelectedTab(previous);
 			if (!isInside(KeyboardFocusManager.getCurrentKeyboardFocusManager().getPermanentFocusOwner())) {
 				detachConfigListeners();
 			}
@@ -252,23 +250,8 @@ public class ComponentInspectorPanel extends JPanel implements ComponentChangeLi
 				otherComponents.equals(selected.subList(1, selected.size()));
 	}
 
-	/**
-	 * Keep the tab the user was looking at when moving between components, as the dialog does.
-	 */
-	private void restoreSelectedTab(RocketComponent previous) {
-		SwingPreferences preferences = (SwingPreferences) Application.getPreferences();
-		// Don't keep the tab after a rocket or a stage: their tabs would leave the next component on its override tab
-		boolean keep = selectedTabName != null && !preferences.isAlwaysOpenLeftmostTab() &&
-				!(previous instanceof Rocket) &&
-				!(previous instanceof AxialStage && !(component instanceof AxialStage));
-		if (keep) {
-			configurator.setSelectedTab(selectedTabName);
-		}
-	}
-
 	private void removeConfigurator() {
 		if (configurator != null) {
-			selectedTabName = configurator.getSelectedTabName();
 			configurator.clearConfigListeners();
 			configurator.invalidateMe();
 			GUIUtil.setNullModels(configurator);

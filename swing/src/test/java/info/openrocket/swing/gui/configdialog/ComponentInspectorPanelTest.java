@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.GraphicsEnvironment;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
@@ -19,6 +20,8 @@ import java.util.List;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
+import javax.swing.JSpinner;
+import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 import javax.swing.tree.DefaultTreeSelectionModel;
 import javax.swing.tree.TreePath;
@@ -40,18 +43,22 @@ import info.openrocket.core.document.OpenRocketDocumentFactory;
 import info.openrocket.core.rocketcomponent.AxialStage;
 import info.openrocket.core.rocketcomponent.BodyTube;
 import info.openrocket.core.rocketcomponent.EllipticalFinSet;
+import info.openrocket.core.rocketcomponent.FinSet;
 import info.openrocket.core.rocketcomponent.NoseCone;
 import info.openrocket.core.rocketcomponent.RailButton;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.rocketcomponent.RocketComponent;
 import info.openrocket.core.rocketcomponent.Streamer;
 import info.openrocket.core.rocketcomponent.TubeFinSet;
+import info.openrocket.core.rocketcomponent.position.AxialMethod;
 import info.openrocket.core.l10n.DebugTranslator;
 import info.openrocket.core.l10n.Translator;
 import info.openrocket.core.plugin.PluginModule;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.TestRockets;
 import info.openrocket.swing.ServicesForTesting;
+import info.openrocket.swing.gui.components.CollapsiblePanel;
+import info.openrocket.swing.gui.components.StyledLabel;
 import info.openrocket.swing.gui.main.componenttree.ComponentTreeModel;
 import info.openrocket.swing.gui.watcher.WatchService;
 import info.openrocket.swing.gui.watcher.WatchServiceImpl;
@@ -227,6 +234,116 @@ class ComponentInspectorPanelTest extends BaseTestCase {
 		flushEdt();
 
 		onEdt(() -> assertEquals(RocketComponentConfig.class, inspector.getConfigurator().getClass()));
+	}
+
+	@Test
+	void tabsAreShownAsSectionsWithPlacementAfterTheFirst() throws Exception {
+		Rocket rocket = TestRockets.makeEstesAlphaIII();
+		ComponentInspectorPanel inspector = inspect(rocket, first(rocket, FinSet.class));
+		onEdt(() -> {
+			RocketComponentConfig configurator = inspector.getConfigurator();
+			assertTrue(configurator.isShowingSections());
+			assertNull(configurator.getSelectedTabName());
+
+			List<CollapsiblePanel> sections = descendants(configurator, CollapsiblePanel.class);
+			assertTrue(sections.size() > 3, "Expected a section per tab plus placement, got " + sections.size());
+			assertTrue(descendants(sections.get(0), PlacementPanel.class).isEmpty(),
+					"Placement should leave the first section");
+			assertEquals(1, descendants(sections.get(1), PlacementPanel.class).size(),
+					"Placement should be the second section");
+			assertTrue(descendants(configurator, JTabbedPane.class).stream().allMatch(t -> t.getTabCount() == 0),
+					"No tabs should be left");
+		});
+	}
+
+	@Test
+	void sectionExpandedStateIsRemembered() throws Exception {
+		Rocket rocket = makeRocketWithTwoBodyTubes();
+		List<BodyTube> tubes = all(rocket, BodyTube.class);
+		OpenRocketDocument document = documentFor(rocket);
+		TreeSelectionModel selection = new DefaultTreeSelectionModel();
+		ComponentInspectorPanel inspector = createInspector(document, selection);
+
+		onEdt(() -> selection.setSelectionPath(ComponentTreeModel.makeTreePath(tubes.get(0))));
+		flushEdt();
+		onEdt(() -> {
+			CollapsiblePanel last = lastSection(inspector);
+			assertTrue(last.isExpanded());
+			last.getHeaderButton().doClick();
+			assertFalse(last.isExpanded());
+		});
+
+		onEdt(() -> selection.setSelectionPath(ComponentTreeModel.makeTreePath(tubes.get(1))));
+		flushEdt();
+		onEdt(() -> {
+			assertSame(tubes.get(1), inspector.getComponent());
+			CollapsiblePanel last = lastSection(inspector);
+			assertFalse(last.isExpanded(), "Collapsed section should stay collapsed for the next component");
+			last.getHeaderButton().doClick();
+			assertTrue(last.isExpanded());
+		});
+	}
+
+	@Test
+	void placementSentenceFollowsTheComponent() throws Exception {
+		Rocket rocket = TestRockets.makeEstesAlphaIII();
+		FinSet fins = first(rocket, FinSet.class);
+		ComponentInspectorPanel inspector = inspect(rocket, fins);
+		onEdt(() -> {
+			PlacementPanel placement = descendants(inspector.getConfigurator(), PlacementPanel.class).get(0);
+			assertEquals(2, descendants(placement, JSpinner.class).size(),
+					"Fin rotation should stay beside the offset");
+
+			fins.setAxialMethod(AxialMethod.TOP);
+			fins.setAxialOffset(0);
+			assertEquals("PlacementPanel.sentence.LinesUp", placement.getSentenceKey());
+			fins.setAxialOffset(0.01);
+			assertEquals("PlacementPanel.sentence.Aft", placement.getSentenceKey());
+			fins.setAxialOffset(-0.01);
+			assertEquals("PlacementPanel.sentence.Forward", placement.getSentenceKey());
+			fins.setAxialMethod(AxialMethod.ABSOLUTE);
+			assertEquals("PlacementPanel.sentence.Absolute", placement.getSentenceKey());
+
+			assertNotNull(placement.getSentence());
+			assertFalse(placement.getStation().isBlank());
+		});
+	}
+
+	@Test
+	void computedMassAndCGAreShownBesideTheOverrides() throws Exception {
+		Rocket rocket = TestRockets.makeEstesAlphaIII();
+		ComponentInspectorPanel inspector = inspect(rocket, first(rocket, BodyTube.class));
+		onEdt(() -> {
+			long computed = descendants(inspector.getConfigurator(), StyledLabel.class).stream()
+					.filter(l -> l.getText() != null && l.getText().contains("Computed")).count();
+			assertEquals(2, computed, "Expected computed mass and CG labels");
+		});
+	}
+
+	private ComponentInspectorPanel inspect(Rocket rocket, RocketComponent component) throws Exception {
+		TreeSelectionModel selection = new DefaultTreeSelectionModel();
+		ComponentInspectorPanel inspector = createInspector(documentFor(rocket), selection);
+		onEdt(() -> selection.setSelectionPath(ComponentTreeModel.makeTreePath(component)));
+		flushEdt();
+		return inspector;
+	}
+
+	private static CollapsiblePanel lastSection(ComponentInspectorPanel inspector) {
+		List<CollapsiblePanel> sections = descendants(inspector.getConfigurator(), CollapsiblePanel.class);
+		return sections.get(sections.size() - 1);
+	}
+
+	private static <T extends Component> List<T> descendants(Component root, Class<T> type) {
+		List<T> result = new ArrayList<>();
+		if (type.isInstance(root)) {
+			result.add(type.cast(root));
+		}
+		if (root instanceof Container container) {
+			for (Component child : container.getComponents()) {
+				result.addAll(descendants(child, type));
+			}
+		}
+		return result;
 	}
 
 	private ComponentInspectorPanel createInspector(OpenRocketDocument document, TreeSelectionModel selection)
