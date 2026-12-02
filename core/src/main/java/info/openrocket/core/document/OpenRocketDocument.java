@@ -804,6 +804,14 @@ public class OpenRocketDocument implements ComponentChangeListener, StateChangeL
 		return !isCleanState();
 	}
 	
+	/** Returns the rocket revision that would be restored by undo, if available. */
+	public ModID getUndoRocketModID() {
+		if (!isUndoAvailable()) {
+			return null;
+		}
+		return undoHistory.get(isCleanState() ? undoPosition - 1 : undoPosition).getModID();
+	}
+
 	/**
 	 * Return the description of what action would be undone if undo is called.
 	 * @return	the description what would be undone, or <code>null</code> if description unavailable.

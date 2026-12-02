@@ -30,6 +30,7 @@ import info.openrocket.core.util.ChangeSource;
 import info.openrocket.core.util.Coordinate;
 import info.openrocket.core.util.CoordinateIF;
 import info.openrocket.core.util.MathUtil;
+import info.openrocket.core.unit.CaliberUnit;
 import info.openrocket.core.util.ModID;
 import info.openrocket.core.util.StateChangeListener;
 import info.openrocket.core.preferences.DocumentPreferences;
@@ -1527,6 +1528,13 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 			// map the 3D value into the 2D Display Panel
 			cgy = cg.getY() * Math.cos(rotation) + cg.getZ() * Math.sin(rotation);
 		}
+		boolean revisionChanged = false;
+		if (flightResults != null) {
+			revisionChanged = flightResults.observeDesign(document,
+					(cpx - cgx) / CaliberUnit.calculateCaliber(curConfig),
+					new FlightResultsStrip.DisplayConditions(conditions.getMach(), conditions.getAOA(),
+							conditions.getRollRate(), cpTheta));
+		}
 		// We need to flip the y coordinate if we are in top view
 		if (figure.getCurrentViewType() == RocketPanel.VIEW_TYPE.TopView) {
 			cgy = -cgy;
@@ -1583,6 +1591,9 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		// Check whether data is already up to date
 		if (flightDataFunctionalID == curConfig.getRocket().getFunctionalModID() &&
 				flightDataMotorID == curConfig.getId()) {
+			if (revisionChanged) {
+				refreshFlightResults();
+			}
 			return;
 		}
 
@@ -1705,7 +1716,7 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 				flightResults.showResult(name, trans.get("RocketInfo.Calculating"), null);
 			} else {
 				Simulation.Status state = sim.getStatus();
-				flightResults.showResult(name, state.toString(),
+				flightResults.showResult(name, state.toString(), sim,
 						Simulation.isStatusUpToDate(state) ? sim.getSimulatedData() : null);
 			}
 			return;
