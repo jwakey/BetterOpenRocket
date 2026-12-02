@@ -43,6 +43,7 @@ class ConfigurationMatrix extends JPanel {
 	private final JTable table = new JTable(model);
 	private final JPanel detail = new JPanel(new BorderLayout());
 	private final JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, new JScrollPane(table), null);
+	private final JButton dispersion = new JButton(trans.get("simpanel.but.landingDispersion"));
 	private boolean refreshPending;
 	private FlightConfiguration editing;
 	private ModID editRevision;
@@ -80,6 +81,12 @@ class ConfigurationMatrix extends JPanel {
 		});
 		JPanel controls = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING));
 		controls.add(newFlight);
+		controls.add(dispersion);
+		dispersion.setEnabled(false);
+		dispersion.addActionListener(e -> {
+			var sim = selectedSimulation();
+			if (sim != null) new info.openrocket.swing.gui.simulation.LandingDispersionDialog(frame, sim).setVisible(true);
+		});
 		add(controls, BorderLayout.NORTH);
 		split.setResizeWeight(0.72);
 		table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
@@ -210,6 +217,13 @@ class ConfigurationMatrix extends JPanel {
 		return new Row(config, cells, warnings);
 	}
 
+	private Simulation selectedSimulation() {
+		int selected = table.getSelectedRow();
+		if (selected < 0 || selected >= rows.size()) return null;
+		var id = rows.get(selected).config.getId();
+		return document.getSimulations().stream().filter(sim -> sim.getId().equals(id)).findFirst().orElse(null);
+	}
+
 	private void closeEditor() {
 		editing = null;
 		split.setRightComponent(null);
@@ -217,6 +231,7 @@ class ConfigurationMatrix extends JPanel {
 	}
 
 	private void selectCell() {
+		dispersion.setEnabled(selectedSimulation() != null);
 		int index = table.getSelectedRow(), column = table.getSelectedColumn();
 		if (index < 0 || index >= rows.size() || column < 0) return;
 		column = table.convertColumnIndexToModel(column);
