@@ -5,6 +5,7 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.IllegalComponentStateException;
 import java.awt.Rectangle;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
@@ -37,12 +38,16 @@ import javax.swing.event.DocumentListener;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.icons.FlatSearchIcon;
+import com.formdev.flatlaf.ui.FlatLineBorder;
 
 import info.openrocket.core.l10n.Translator;
 import info.openrocket.core.startup.Application;
 import info.openrocket.swing.gui.main.CommandBarModel.Item;
 import info.openrocket.swing.gui.main.CommandBarModel.Kind;
 import info.openrocket.swing.gui.theme.UITheme;
+import info.openrocket.swing.gui.theme.WorkspaceStyle;
+import info.openrocket.swing.gui.theme.WorkspaceStyle.Keys;
+import info.openrocket.swing.gui.theme.WorkspaceStyle.Weight;
 import info.openrocket.swing.gui.util.GUIUtil;
 import net.miginfocom.swing.MigLayout;
 
@@ -67,6 +72,9 @@ public class CommandBar extends JDialog {
 	private final JList<Item> list;
 	private final DefaultListModel<Item> listModel = new DefaultListModel<>();
 	private final int textWidth;
+	/** Whether the bar has the redesigned window's look */
+	private final boolean look;
+	private JScrollPane listScroll;
 
 	/**
 	 * Returns the shortcut that opens the command bar: Ctrl+K, or Cmd+K on macOS.
@@ -92,10 +100,12 @@ public class CommandBar extends JDialog {
 	CommandBar(Window owner, CommandBarModel model) {
 		super(owner, ModalityType.MODELESS);
 		this.model = model;
+		this.look = owner instanceof BasicFrame frame && frame.isWorkspaceShell();
 		setUndecorated(true);
 
 		int width = Math.min(MAX_WIDTH, Math.max(400, owner.getWidth() - 80));
-		textWidth = width - 120;
+		// Swing draws HTML pixel widths about a third wider than screen pixels at the larger workspace font
+		textWidth = look ? (width - 140) * 3 / 4 : width - 120;
 
 		JPanel content = new JPanel(new BorderLayout());
 		content.setBorder(BorderFactory.createLineBorder(UITheme.getColor(UITheme.Keys.BORDER)));
@@ -141,6 +151,9 @@ public class CommandBar extends JDialog {
 		footer.setBorder(BorderFactory.createEmptyBorder(4, 12, 6, 12));
 		content.add(footer, BorderLayout.SOUTH);
 		setContentPane(content);
+		if (look) {
+			styleWorkspace(content, top, scroll, footer);
+		}
 
 		search.getDocument().addDocumentListener(new DocumentListener() {
 			@Override
@@ -175,9 +188,51 @@ public class CommandBar extends JDialog {
 
 		refresh();
 		pack();
+		if (look) {
+			roundCorners();
+		}
 		Rectangle bounds = owner.getBounds();
 		setLocation(bounds.x + (bounds.width - getWidth()) / 2, bounds.y + TOP_OFFSET);
 		GUIUtil.getUITheme().applyThemeToRootPane(getRootPane());
+	}
+
+	/** Gives the bar the look of the redesigned window: one white card, a large search line and quiet sections. */
+	private void styleWorkspace(JPanel content, JPanel top, JScrollPane scroll, JLabel footer) {
+		java.awt.Color panel = WorkspaceStyle.color(Keys.PANEL);
+		java.awt.Color line = WorkspaceStyle.color(Keys.LINE);
+		content.setBackground(panel);
+		content.setBorder(new FlatLineBorder(new java.awt.Insets(0, 0, 0, 0), WorkspaceStyle.color(Keys.INPUT_LINE),
+				1, WorkspaceStyle.px(16)));
+		top.setBackground(panel);
+		top.setLayout(new MigLayout("fillx, ins 8 8 8 16", "[grow][]"));
+		search.setFont(WorkspaceStyle.ui(17));
+		search.putClientProperty(FlatClientProperties.STYLE, "borderWidth: 0; focusWidth: 0; innerFocusWidth: 0;"
+				+ " innerOutlineWidth: 0; focusedBorderColor: $OR.ws.panel; borderColor: $OR.ws.panel;"
+				+ " background: $OR.ws.panel; foreground: $OR.ws.ink; placeholderForeground: $OR.ws.faint");
+		search.updateUI();
+		search.setFont(WorkspaceStyle.ui(17));
+		selectionLabel.setFont(WorkspaceStyle.mono(11.5f));
+		selectionLabel.setForeground(WorkspaceStyle.color(Keys.MUTED));
+		list.setBackground(panel);
+		scroll.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, line));
+		listScroll = scroll;
+		scroll.getViewport().setBackground(panel);
+		footer.setVisible(false);
+	}
+
+	/** Rounds the corners of the card where the platform allows shaped windows. */
+	private void roundCorners() {
+		try {
+			float arc = WorkspaceStyle.px(16f);
+			setShape(new java.awt.geom.RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), arc, arc));
+		} catch (UnsupportedOperationException | IllegalComponentStateException e) {
+			// Square corners
+		}
+	}
+
+	/** The open command bar, or null */
+	static CommandBar getOpenBar() {
+		return openBar;
 	}
 
 	@Override
@@ -213,6 +268,15 @@ public class CommandBar extends JDialog {
 		if (list.getSelectedIndex() >= 0) {
 			// Show the section header above the first entry too
 			list.ensureIndexIsVisible(0);
+		}
+		if (look && listScroll != null) {
+			// The card grows and shrinks with its entries, up to the usual height
+			int height = Math.min(LIST_HEIGHT, list.getPreferredSize().height + WorkspaceStyle.px(6));
+			listScroll.setPreferredSize(new Dimension(listScroll.getPreferredSize().width, height));
+			if (isDisplayable()) {
+				pack();
+				roundCorners();
+			}
 		}
 	}
 
@@ -281,6 +345,9 @@ public class CommandBar extends JDialog {
 		@Override
 		public Component getListCellRendererComponent(JList<? extends Item> list, Item item, int index,
 													  boolean selected, boolean focused) {
+			if (look) {
+				return workspaceCell(item, index, selected);
+			}
 			Color background = selected ? UITheme.getColor(UITheme.Keys.TEXT_SELECTION_BACKGROUND) : list.getBackground();
 			Color foreground = selected ? UITheme.getColor(UITheme.Keys.TEXT_SELECTION_FOREGROUND) : list.getForeground();
 			Color dim = selected ? foreground : UITheme.getColor(UITheme.Keys.TEXT_DIM);
@@ -330,6 +397,63 @@ public class CommandBar extends JDialog {
 			if (selected && item.getHint() != null) {
 				hintText = item.getHint() + "  " + hintText;
 			}
+			hint.setText(hintText);
+			hint.setVisible(hintText != null);
+			return panel;
+		}
+
+		/** A row in the redesigned look: caps section titles with a rule above, keycap hints, a soft highlight. */
+		private Component workspaceCell(Item item, int index, boolean selected) {
+			Color panelColor = WorkspaceStyle.color(Keys.PANEL);
+			Color ink = WorkspaceStyle.color(Keys.INK);
+			Color muted = WorkspaceStyle.color(Keys.MUTED);
+			Color line = WorkspaceStyle.color(Keys.LINE);
+			icon.setIcon(null);
+			icon.setVisible(true);
+			hint.setFont(WorkspaceStyle.mono(11));
+			hint.setForeground(WorkspaceStyle.color(Keys.INK2));
+			hint.setBorder(new FlatLineBorder(new java.awt.Insets(1, 6, 1, 6), WorkspaceStyle.color(Keys.INPUT_LINE),
+					1, WorkspaceStyle.px(6)));
+			panel.setBackground(selected ? WorkspaceStyle.color(Keys.ACCENT_SOFT) : panelColor);
+			if (item.getKind() == Kind.HEADER) {
+				hint.setVisible(false);
+				text.setText(item.getTitle().toUpperCase(Locale.getDefault()));
+				text.setForeground(muted);
+				text.setFont(WorkspaceStyle.capsFont(10.5f));
+				panel.setBorder(BorderFactory.createCompoundBorder(
+						BorderFactory.createMatteBorder(index == 0 ? 0 : 1, 0, 0, 0, line),
+						BorderFactory.createEmptyBorder(WorkspaceStyle.px(index == 0 ? 4 : 6), WorkspaceStyle.px(2),
+								0, 0)));
+				return panel;
+			}
+			int bar = WorkspaceStyle.px(3);
+			panel.setBorder(BorderFactory.createCompoundBorder(selected
+					? BorderFactory.createMatteBorder(0, bar, 0, 0, WorkspaceStyle.color(Keys.ACCENT))
+					: BorderFactory.createEmptyBorder(0, bar, 0, 0),
+					BorderFactory.createEmptyBorder(WorkspaceStyle.px(3), 0, WorkspaceStyle.px(3), 0)));
+			text.setFont(WorkspaceStyle.ui(13.5f));
+			text.setForeground(ink);
+			String mutedHex = toHex(muted);
+			if (item.getKind() == Kind.NOT_HERE) {
+				Color textColor = item.isRunnable() ? ink : muted;
+				StringBuilder html = new StringBuilder("<html><div style='width:").append(textWidth).append("px'>")
+						.append("<span style='color:").append(toHex(textColor)).append("'>")
+						.append(escape(item.getTitle())).append(": ").append(escape(item.getDetail()))
+						.append("</span>");
+				if (item.getHint() != null) {
+					html.append(" <u style='color:").append(toHex(WorkspaceStyle.color(Keys.ACCENT))).append("'>")
+							.append(escape(item.getHint())).append("</u>");
+				}
+				text.setText(html.append("</div></html>").toString());
+				hint.setVisible(selected);
+				hint.setText(trans.get("CommandBar.hint.Enter"));
+				return panel;
+			}
+			String title = selected ? "<b>" + escape(item.getTitle()) + "</b>" : escape(item.getTitle());
+			String detail = item.getDetail() == null ? "" :
+					" <span style='color:" + mutedHex + "'>" + escape(item.getDetail()) + "</span>";
+			text.setText("<html>" + title + detail + "</html>");
+			String hintText = selected ? trans.get("CommandBar.hint.Enter") : item.getHint();
 			hint.setText(hintText);
 			hint.setVisible(hintText != null);
 			return panel;
