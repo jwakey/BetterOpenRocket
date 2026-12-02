@@ -1032,6 +1032,7 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		this.showWarnings = new JCheckBox(trans.get("RocketPanel.check.showWarnings"));
 		showWarnings.setSelected(document.getDocumentPreferences().getBoolean(PREF_SHOW_WARNINGS, true));
 		figure3d.setShowWarnings(showWarnings.isSelected());
+		figure3d.setShowFlightInformation(flightResults == null);
 		showWarnings.setToolTipText(trans.get("RocketPanel.check.showWarnings.ttip"));
 		bottomRow.add(showWarnings);
 		showWarnings.addItemListener(new ItemListener() {
@@ -1942,6 +1943,7 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		extraCG = new CGCaret(0, 0);
 		extraCP = new CPCaret(0, 0);
 		extraText = new RocketInfo(curConfig);
+		extraText.setShowFlightInformation(flightResults == null);
 		// Set document-specific text colors if available
 		updateTextColors();
 

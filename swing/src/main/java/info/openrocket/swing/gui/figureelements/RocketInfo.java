@@ -64,6 +64,7 @@ public class RocketInfo implements FigureElement {
 	
 	private WarningSet warnings = null;
 	private boolean showWarnings = true;
+	private boolean showFlightInformation = true;
 	
 	private boolean calculatingData = false;
 	private Simulation simulation = null;
@@ -201,7 +202,9 @@ public class RocketInfo implements FigureElement {
 		drawMainInfo();
 		drawStabilityInfo();
 		drawWarnings();
-		drawFlightInformation();
+		if (showFlightInformation) {
+			drawFlightInformation();
+		}
 	}
 	
 	
@@ -237,6 +240,14 @@ public class RocketInfo implements FigureElement {
 	 * Set whether warnings should be shown. If false, the warnings are not shown.
 	 * @param showWarnings whether to show warnings.
 	 */
+	/**
+	 * Set whether to paint the flight configuration and simulated flight results. They are left out when the
+	 * flight results strip under the drawing shows them.
+	 */
+	public void setShowFlightInformation(boolean show) {
+		this.showFlightInformation = show;
+	}
+
 	public void setShowWarnings(boolean showWarnings) {
 		this.showWarnings = showWarnings;
 	}
