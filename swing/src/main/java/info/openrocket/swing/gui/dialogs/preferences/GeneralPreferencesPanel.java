@@ -206,6 +206,10 @@ public class GeneralPreferencesPanel extends PreferencesPanel {
 		shapeHandles.addItemListener(e -> preferences.setShapeHandlesEnabled(shapeHandles.isSelected()));
 		this.add(shapeHandles, "spanx, wrap");
 
+		JCheckBox motorPicker = new JCheckBox(trans.get("MotorPicker.Preference"), preferences.isDockedMotorPickerEnabled());
+		motorPicker.addItemListener(e -> preferences.setDockedMotorPickerEnabled(motorPicker.isSelected()));
+		add(motorPicker, "spanx, wrap");
+
 		// Preference buttons
 		JPanel buttonPanel = new JPanel(new MigLayout("fillx, ins 0"));
 

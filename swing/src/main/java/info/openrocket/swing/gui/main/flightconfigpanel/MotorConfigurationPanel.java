@@ -46,6 +46,9 @@ import net.miginfocom.swing.MigLayout;
 import info.openrocket.swing.gui.dialogs.flightconfiguration.IgnitionSelectionDialog;
 import info.openrocket.swing.gui.dialogs.flightconfiguration.MotorMountConfigurationPanel;
 import info.openrocket.swing.gui.dialogs.motor.MotorChooserDialog;
+import info.openrocket.swing.gui.main.BasicFrame;
+import info.openrocket.swing.gui.util.SwingPreferences;
+import info.openrocket.core.startup.Application;
 import info.openrocket.swing.gui.main.FlightConfigurationPanel;
 
 @SuppressWarnings("serial")
@@ -59,7 +62,7 @@ public class MotorConfigurationPanel extends FlightConfigurablePanel<MotorMount>
 	private final static String HELP_LABEL = "help";
 	private final static String TABLE_LABEL = "table";
 	
-	private final MotorChooserDialog motorChooserDialog;
+	private MotorChooserDialog motorChooserDialog;
 	protected FlightConfigurableTableModel<MotorMount> configurationTableModel;
 
 	private final JPopupMenu popupMenuFull;		// popup menu containing all the options
@@ -67,8 +70,6 @@ public class MotorConfigurationPanel extends FlightConfigurablePanel<MotorMount>
 
 	public MotorConfigurationPanel(final FlightConfigurationPanel flightConfigurationPanel, OpenRocketDocument document, Rocket rocket) {
 		super(flightConfigurationPanel, document, rocket);
-
-		motorChooserDialog = new MotorChooserDialog(SwingUtilities.getWindowAncestor(flightConfigurationPanel));
 
 		{
 			//// Select motor mounts
@@ -311,7 +312,16 @@ public class MotorConfigurationPanel extends FlightConfigurablePanel<MotorMount>
 			}
 		}
 
+		if (mounts.size() == 1 && fcIds.size() == 1 && ((SwingPreferences) Application.getPreferences()).isDockedMotorPickerEnabled()
+				&& SwingUtilities.getWindowAncestor(this) instanceof BasicFrame frame) {
+			frame.showMotorPicker(initFcId, List.of(initMount));
+			return;
+		}
+
 		document.addUndoPosition("Select motor");
+		if (motorChooserDialog == null) {
+			motorChooserDialog = new MotorChooserDialog(SwingUtilities.getWindowAncestor(flightConfigurationPanel));
+		}
 
 		// Open the motor chooser dialog
 		motorChooserDialog.setMotorMountAndConfig(initFcId, initMount);
