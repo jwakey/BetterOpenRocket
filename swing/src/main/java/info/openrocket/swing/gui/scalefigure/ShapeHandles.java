@@ -120,12 +120,13 @@ final class ShapeHandles implements FigureElement {
 		final List<Double> edges;
 		final List<Guide> guides;
 		final double startStability;
+		final double startApogee;
 		double value;
 		Guide snapped = null;
 		boolean started = false;
 
 		Drag(Placed placed, double startValue, Point2D.Double pressModel, Point pressFigure, AffineTransform toModel,
-				List<Shape> before, List<Double> edges, List<Guide> guides, double startStability) {
+				List<Shape> before, List<Double> edges, List<Guide> guides, double startStability, double startApogee) {
 			this.placed = placed;
 			this.startValue = startValue;
 			this.value = startValue;
@@ -138,6 +139,7 @@ final class ShapeHandles implements FigureElement {
 			this.edges = edges;
 			this.guides = guides;
 			this.startStability = startStability;
+			this.startApogee = startApogee;
 		}
 	}
 
@@ -152,6 +154,7 @@ final class ShapeHandles implements FigureElement {
 	private Object measuredFor = null;
 	private Drag drag = null;
 	private double stability = Double.NaN;
+	private double apogee = Double.NaN;
 
 	ShapeHandles(RocketFigure figure, OpenRocketDocument document) {
 		this.figure = figure;
@@ -176,6 +179,10 @@ final class ShapeHandles implements FigureElement {
 	/** Set the current static margin, in calibers, shown while dragging. */
 	void setStability(double stability) {
 		this.stability = stability;
+	}
+
+	void setApogee(double apogee) {
+		this.apogee = apogee;
 	}
 
 	/** Returns the handles a kind of part offers, before checking which can follow the mouse. */
@@ -441,7 +448,7 @@ final class ShapeHandles implements FigureElement {
 		}
 		Point2D.Double pressModel = (Point2D.Double) toModel.transform(new Point2D.Double(x, y), new Point2D.Double());
 		drag = new Drag(p, value, pressModel, new Point(x, y), toModel, figure.getDrawnShapes(component),
-				edgesOf(p, toModel), guidesFor(p), stability);
+				edgesOf(p, toModel), guidesFor(p), stability, apogee);
 		return true;
 	}
 
@@ -753,11 +760,24 @@ final class ShapeHandles implements FigureElement {
 
 	private void paintReadout(Graphics2D g, Point2D at, Rectangle visible, Color background, Color foreground) {
 		String label = readout();
-		String second = stabilityReadout();
+		List<String> lines = new ArrayList<>();
+		lines.add(label);
+		String stabilityLine = stabilityReadout();
+		if (stabilityLine != null) {
+			lines.add(stabilityLine);
+		}
+		if (Double.isFinite(apogee) || Double.isFinite(drag.startApogee)) {
+			UnitGroup units = UnitGroup.UNITS_DISTANCE;
+			String missing = trans.get("RocketInfo.apogeeValue");
+			String value = Double.isFinite(apogee) ? units.toStringUnit(apogee) : missing;
+			double delta = apogee - drag.startApogee;
+			lines.add(String.format(trans.get("ShapeHandles.Apogee"), value,
+					Double.isFinite(delta) ? signed(units, delta) : missing));
+		}
 		FontMetrics fm = g.getFontMetrics();
 		int pad = 4;
-		int w = Math.max(fm.stringWidth(label), second == null ? 0 : fm.stringWidth(second)) + 2 * pad;
-		int h = fm.getHeight() * (second == null ? 1 : 2) + 2 * pad;
+		int w = lines.stream().mapToInt(fm::stringWidth).max().orElse(0) + 2 * pad;
+		int h = fm.getHeight() * lines.size() + 2 * pad;
 		double x = at.getX() + 10;
 		double y = at.getY() - h - 10;
 		if (visible != null) {
@@ -767,9 +787,8 @@ final class ShapeHandles implements FigureElement {
 		g.setColor(background);
 		g.fill(new RoundRectangle2D.Double(x, y, w, h, 6, 6));
 		g.setColor(foreground);
-		g.drawString(label, (float) (x + pad), (float) (y + pad + fm.getAscent()));
-		if (second != null) {
-			g.drawString(second, (float) (x + pad), (float) (y + pad + fm.getHeight() + fm.getAscent()));
+		for (int i = 0; i < lines.size(); i++) {
+			g.drawString(lines.get(i), (float) (x + pad), (float) (y + pad + i * fm.getHeight() + fm.getAscent()));
 		}
 	}
 

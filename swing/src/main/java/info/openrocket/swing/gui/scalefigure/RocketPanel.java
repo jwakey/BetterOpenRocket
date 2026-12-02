@@ -1088,6 +1088,8 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 
 		if (flightResults != null) {
 			add(new SingleRowScrollPane(flightResults, this::revalidate), "span, growx, wmin 0, wrap");
+		}
+		if (flightResults != null || shapeHandles != null) {
 			document.addDocumentChangeListener(event -> {
 				if (event instanceof SimulationChangeEvent) {
 					SwingUtilities.invokeLater(this::refreshFlightResults);
@@ -1807,7 +1809,7 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 	}
 
 	private void refreshFlightResults() {
-		if (flightResults == null) {
+		if (flightResults == null && shapeHandles == null) {
 			return;
 		}
 		if (!SwingUtilities.isEventDispatchThread()) {
@@ -1816,14 +1818,16 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		}
 		FlightConfiguration config = document.getSelectedConfiguration();
 		String name = config.getName();
-		flightResults.setEjectionDelay(lastMotorEjectionDelay(config));
-		flightResults.setLimits(flightLimits((SwingPreferences) Application.getPreferences()));
+		if (flightResults != null) {
+			flightResults.setEjectionDelay(lastMotorEjectionDelay(config));
+			flightResults.setLimits(flightLimits((SwingPreferences) Application.getPreferences()));
+		}
 		if (!((SwingPreferences) Application.getPreferences()).computeFlightInBackground()) {
-			flightResults.showResult(name, trans.get("FlightStrip.Disabled"), null);
+			showFlightResult(name, trans.get("FlightStrip.Disabled"), null, null);
 			return;
 		}
 		if (!config.hasMotors()) {
-			flightResults.showResult(name, trans.get("FlightStrip.NoMotors"), null);
+			showFlightResult(name, trans.get("FlightStrip.NoMotors"), null, null);
 			return;
 		}
 		for (Simulation sim : document.getSimulations()) {
@@ -1831,15 +1835,24 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 				continue;
 			}
 			if (backgroundSimulationWorker != null && backgroundSimulationWorker.sims.contains(sim)) {
-				flightResults.showResult(name, trans.get("RocketInfo.Calculating"), null);
+				showFlightResult(name, trans.get("RocketInfo.Calculating"), null, null);
 			} else {
 				Simulation.Status state = sim.getStatus();
-				flightResults.showResult(name, state.toString(), sim,
+				showFlightResult(name, state.toString(), sim,
 						Simulation.isStatusUpToDate(state) ? sim.getSimulatedData() : null);
 			}
 			return;
 		}
-		flightResults.showResult(name, trans.get("FlightStrip.NoSimulation"), null);
+		showFlightResult(name, trans.get("FlightStrip.NoSimulation"), null, null);
+	}
+
+	private void showFlightResult(String name, String state, Simulation sim, FlightData data) {
+		if (flightResults != null) {
+			flightResults.showResult(name, state, sim, data);
+		}
+		if (shapeHandles != null) {
+			shapeHandles.setApogee(data == null ? Double.NaN : data.getMaxAltitude());
+		}
 	}
 
 	/**
@@ -2047,10 +2060,10 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 			backgroundSimulationWorker = null;
 			extraText.setFlightData(FlightData.NaN_DATA);
 			extraText.setCalculatingData(false);
-			if (flightResults != null) {
+			if (flightResults != null || shapeHandles != null) {
 				FlightConfiguration config = document.getSelectedConfiguration();
 				if (config.getId().equals(simulation.getFlightConfigurationId())) {
-					flightResults.showResult(config.getName(), trans.get("FlightStrip.Failed"), null);
+					showFlightResult(config.getName(), trans.get("FlightStrip.Failed"), null, null);
 				} else {
 					refreshFlightResults();
 				}
