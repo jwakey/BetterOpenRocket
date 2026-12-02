@@ -40,7 +40,6 @@ import info.openrocket.swing.gui.widgets.MultiSlider;
 import info.openrocket.core.l10n.Translator;
 import info.openrocket.core.motor.Manufacturer;
 import info.openrocket.core.rocketcomponent.MotorMount;
-import info.openrocket.core.rocketcomponent.RocketComponent;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.unit.Unit;
 import info.openrocket.core.unit.UnitGroup;
@@ -496,10 +495,10 @@ public abstract class MotorFilterPanel extends JPanel {
 			mountDiameter = null;
 			motorMountDimension.setText("");
 		} else {
-			mountLength = ((RocketComponent)mount).getLength();
+			mountLength = Math.max(0, mount.getLength() + mount.getMotorOverhang());
 			mountDiameter = mount.getMotorMountDiameter();
 			motorMountDimension.setText( trans.get("TCMotorSelPan.MotorMountDimensions") + " " +
-					UnitGroup.UNITS_MOTOR_DIMENSIONS.toStringUnit(mountDiameter)+ " x " + UnitGroup.UNITS_MOTOR_DIMENSIONS.toStringUnit(mountLength));
+					UnitGroup.UNITS_MOTOR_DIMENSIONS.toStringUnit(mountDiameter)+ " x " + UnitGroup.UNITS_MOTOR_DIMENSIONS.toStringUnit(mount.getLength()));
 		}
 		setLimitLength();
 		setLimitDiameter();

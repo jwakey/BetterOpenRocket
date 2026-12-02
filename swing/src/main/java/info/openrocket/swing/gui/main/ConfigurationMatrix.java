@@ -254,8 +254,18 @@ class ConfigurationMatrix extends JPanel {
 		Row row = rows.get(index);
 		var id = row.config.getId();
 		if (!document.getSelectedConfiguration().getId().equals(id)) document.getRocket().setSelectedConfiguration(id);
+		if (column != 2) frame.closeMotorPicker();
 		if (column < 2 || (column > 6 && column < 14)) {
 			closeEditor();
+			return;
+		}
+		if (column == 2 && ((SwingPreferences) Application.getPreferences()).isDockedMotorPickerEnabled()) {
+			closeEditor();
+			List<MotorMount> mounts = new ArrayList<>();
+			for (var component : row.config.getActiveComponents()) {
+				if (component instanceof MotorMount mount && mount.isMotorMount()) mounts.add(mount);
+			}
+			if (!mounts.isEmpty()) frame.showMotorPicker(id, mounts);
 			return;
 		}
 		if (row.config == editing && column == editColumn) return;
