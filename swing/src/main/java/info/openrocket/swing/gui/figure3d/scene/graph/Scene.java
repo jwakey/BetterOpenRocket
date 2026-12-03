@@ -39,6 +39,7 @@ public class Scene implements SceneView {
 	private final List<SelectionListener> selectionListeners = new ArrayList<>();
 	private boolean fogEnabled = false;
 	private float fogDensity = 0.07f;
+	private org.joml.Vector3f fogColor;
 	private final RenderingConfiguration config;
 
 	private final Rocket rocket;
@@ -323,6 +324,16 @@ public class Scene implements SceneView {
 
 	public void setFogDensity(float fogDensity) {
 		this.fogDensity = fogDensity;
+	}
+
+	@Override
+	public org.joml.Vector3f getFogColor() {
+		return fogColor;
+	}
+
+	/** Sets the fog colour in linear space, or null to take it from the background. */
+	public void setFogColor(org.joml.Vector3f linearColor) {
+		this.fogColor = linearColor;
 	}
 
 	@Override

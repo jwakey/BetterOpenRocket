@@ -99,6 +99,11 @@ public interface SceneView {
 	 */
 	float getFogDensity();
 
+	/** The fog colour in linear space, or null to take it from the background. */
+	default org.joml.Vector3f getFogColor() {
+		return null;
+	}
+
 	/**
 	 * Gets the light controller for managing scene lighting.
 	 * @return the LightController instance

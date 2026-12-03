@@ -137,6 +137,11 @@ public class RocketFigure3d extends JPanel implements SharedCanvasRenderSchedule
 	public interface FlightView {
 		void prepareFrame(Scene3DOrchestrator scene);
 		void paintOverlay(Graphics2D graphics, int width, int height);
+
+		/** Whether the view is moving on its own, so every frame must be drawn, as while a flight plays. */
+		default boolean isAnimating() {
+			return false;
+		}
 	}
 
 	private final FlightView flightView;
@@ -459,7 +464,8 @@ public class RocketFigure3d extends JPanel implements SharedCanvasRenderSchedule
 			return false;
 		}
 		// Atomically clear before rendering so activity arriving concurrently survives.
-		return dirty.getAndSet(false);
+		boolean wasDirty = dirty.getAndSet(false);
+		return wasDirty || (flightView != null && flightView.isAnimating());
 	}
 
 	@Override

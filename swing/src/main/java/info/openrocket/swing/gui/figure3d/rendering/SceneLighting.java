@@ -131,7 +131,9 @@ final class SceneLighting {
 		}
 
 		glUniform1i(uniforms.fogEnabled, 1);
-		if (scene.getBackground() instanceof SolidColorBackground solidBackground) {
+		if (scene.getFogColor() != null) {
+			fogColor.set(scene.getFogColor());
+		} else if (scene.getBackground() instanceof SolidColorBackground solidBackground) {
 			Vector4f backgroundColor = solidBackground.getColor();
 			fogColor.set(backgroundColor.x, backgroundColor.y, backgroundColor.z);
 		} else if (scene.getBackground() instanceof GradientBackground gradientBackground) {
