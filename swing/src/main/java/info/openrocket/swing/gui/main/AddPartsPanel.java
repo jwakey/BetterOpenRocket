@@ -228,14 +228,20 @@ public class AddPartsPanel extends JPanel implements Scrollable {
 		return compact ? WorkspaceStyle.px(4) : GAP;
 	}
 
-	/** Wraps the buttons into as many equal columns as fit the width; the compact list always has three. */
+	/**
+	 * Wraps the buttons into as many equal columns as fit the width; the compact list has at most three, as in the
+	 * mockups, and fewer when the outline is too narrow for three whole buttons.
+	 */
 	private void layoutButtons() {
 		int widest = 1;
 		for (JButton button : buttons) {
 			widest = Math.max(widest, button.getPreferredSize().width);
 		}
-		int available = getWidth() - 20;
-		int fit = compact ? 3 : available <= 0 ? 2 : Math.max(1, (available + GAP) / (widest + GAP));
+		int available = getWidth() - (compact ? 0 : 20);
+		int fit = available <= 0 ? (compact ? 3 : 2) : Math.max(1, (available + gap()) / (widest + gap()));
+		if (compact) {
+			fit = Math.min(3, fit);
+		}
 		if (fit == columns) {
 			return;
 		}

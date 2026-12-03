@@ -229,6 +229,9 @@ private static final Translator trans = Application.getTranslator();
 	private final SimulationPanel simulationPanel;
 	/** The docked component inspector, or null if components are edited in a dialog */
 	private final ComponentInspectorPanel componentInspector;
+	/** The smallest window the workspaces are laid out for */
+	private static final int MIN_SHELL_WIDTH = 960;
+	private static final int MIN_SHELL_HEIGHT = 600;
 	private final JSplitPane inspectorSplit;
 	private FlightConfigurationId pickerConfiguration;
 	private List<MotorMount> pickerMounts = List.of();
@@ -446,6 +449,10 @@ private static final Translator trans = Application.getTranslator();
 		size.width = size.width * 9 / 10;
 		size.height = size.height * 9 / 10;
 		this.setSize(size);
+		if (shell) {
+			// The workspaces are laid out to work down to a window snapped to half of a 1920 pixel wide screen
+			setMinimumSize(new Dimension(MIN_SHELL_WIDTH, MIN_SHELL_HEIGHT));
+		}
 
 		// Remember changed size
 		GUIUtil.rememberWindowSize(this);
@@ -591,8 +598,20 @@ private static final Translator trans = Application.getTranslator();
 
 	/** Give the outline its width from the mockups, unless the window is too narrow for it. */
 	private void setInitialOutlineWidth() {
-		int width = WorkspaceStyle.px(280);
-		outlineSplit.setDividerLocation(Math.min(width, outlineSplit.getWidth() / 3));
+		fitOutlineWidth();
+		// In a smaller window the outline gives up some width, so the drawing keeps room for its toolbar
+		outlineSplit.addComponentListener(new java.awt.event.ComponentAdapter() {
+			@Override
+			public void componentResized(java.awt.event.ComponentEvent e) {
+				fitOutlineWidth();
+			}
+		});
+	}
+
+	private void fitOutlineWidth() {
+		int window = getContentPane().getWidth();
+		int width = Math.min(WorkspaceStyle.px(280), Math.max(WorkspaceStyle.px(240), window * 22 / 100));
+		outlineSplit.setDividerLocation(Math.min(width, outlineSplit.getWidth() / 2));
 	}
 
 	/**
@@ -696,17 +715,41 @@ private static final Translator trans = Application.getTranslator();
 	 */
 	private void setInitialInspectorWidth(JSplitPane inspectorSplit) {
 		SwingPreferences preferences = (SwingPreferences) Application.getPreferences();
-		int width = preferences.getComponentInspectorWidth();
-		if (width < 0 || width > inspectorSplit.getWidth()) {
-			width = ComponentInspectorPanel.getDefaultWidth(inspectorSplit.getWidth());
+		fitInspectorWidth(inspectorSplit);
+		// Remember only a width the user chose by dragging the divider, not one the window gave it while resizing
+		if (inspectorSplit.getUI() instanceof javax.swing.plaf.basic.BasicSplitPaneUI ui) {
+			ui.getDivider().addMouseListener(new java.awt.event.MouseAdapter() {
+				@Override
+				public void mouseReleased(java.awt.event.MouseEvent e) {
+					if (pickerConfiguration == null && componentInspector.isVisible()) {
+						preferences.setComponentInspectorWidth(inspectorSplit.getWidth()
+								- inspectorSplit.getDividerLocation() - inspectorSplit.getDividerSize());
+					}
+				}
+			});
 		}
-		inspectorSplit.setDividerLocation(inspectorSplit.getWidth() - width - inspectorSplit.getDividerSize());
-		inspectorSplit.addPropertyChangeListener(JSplitPane.DIVIDER_LOCATION_PROPERTY, e -> {
-			if (inspectorSplit.isShowing() && pickerConfiguration == null && componentInspector.isVisible()) {
-				preferences.setComponentInspectorWidth(inspectorSplit.getWidth() - inspectorSplit.getDividerLocation()
-						- inspectorSplit.getDividerSize());
+		// The inspector keeps the width the user chose while it fits, and otherwise the widest that leaves room for
+		// the drawing, so making the window smaller or larger never squeezes the drawing or the inspector's fields
+		inspectorSplit.addComponentListener(new java.awt.event.ComponentAdapter() {
+			@Override
+			public void componentResized(java.awt.event.ComponentEvent e) {
+				if (pickerConfiguration == null && componentInspector.isVisible() && !inspectorCollapsedByUser()) {
+					fitInspectorWidth(inspectorSplit);
+				}
 			}
 		});
+	}
+
+	/** Whether the user dragged the inspector closed, which a window resize should not undo */
+	private boolean inspectorCollapsedByUser() {
+		int chosen = ((SwingPreferences) Application.getPreferences()).getComponentInspectorWidth();
+		return chosen >= 0 && chosen < ComponentInspectorPanel.MIN_VISIBLE_WIDTH;
+	}
+
+	private void fitInspectorWidth(JSplitPane inspectorSplit) {
+		int preferred = ((SwingPreferences) Application.getPreferences()).getComponentInspectorWidth();
+		int width = inspectorCollapsedByUser() ? 0 : ComponentInspectorPanel.fitWidth(preferred, inspectorSplit.getWidth());
+		inspectorSplit.setDividerLocation(inspectorSplit.getWidth() - width - inspectorSplit.getDividerSize());
 	}
 
 	/**

@@ -166,6 +166,7 @@ import javax.imageio.ImageIO;
 
 import info.openrocket.swing.gui.theme.UITheme;
 import info.openrocket.swing.gui.theme.WorkspaceStyle;
+import info.openrocket.swing.gui.widgets.WrapRows;
 import info.openrocket.swing.gui.widgets.NativeFileChooser;
 
 import static info.openrocket.core.preferences.DocumentPreferences.PREF_SHOW_WARNINGS;
@@ -1195,10 +1196,21 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 	 * they keep their behaviour.
 	 */
 	private JPanel createWorkspaceToolbar() {
-		JPanel bar = new JPanel(new MigLayout("ins 0, gap " + WorkspaceStyle.px(8) + " 0, fillx, hidemode 3",
-				"[][][][][grow][][][][][][]"));
-		bar.setBackground(WorkspaceStyle.color(WorkspaceStyle.Keys.PANEL));
-		bar.setBorder(WorkspaceStyle.lines(0, 0, 1, 0, new java.awt.Insets(7, 12, 7, 12)));
+		// The view switches on the left and the conditions, Fit and stages on the right share a row when the
+		// drawing is wide enough, and stack in two rows when it is not, so the toolbar never widens the drawing
+		String groupLayout = "ins 0, gap " + WorkspaceStyle.px(8) + " 0, hidemode 3";
+		JPanel left = new JPanel(new MigLayout(groupLayout));
+		JPanel middle = new JPanel(new MigLayout(groupLayout));
+		JPanel right = new JPanel(new MigLayout(groupLayout));
+		JPanel stages = new JPanel(new MigLayout(groupLayout));
+		left.setOpaque(false);
+		middle.setOpaque(false);
+		right.setOpaque(false);
+		stages.setOpaque(false);
+		WrapRows rows = new WrapRows(WorkspaceStyle.px(8), 2, left, middle, right, stages);
+		rows.setBackground(WorkspaceStyle.color(WorkspaceStyle.Keys.PANEL));
+		rows.setBorder(WorkspaceStyle.lines(0, 0, 1, 0, new java.awt.Insets(7, 12, 7, 12)));
+		JPanel bar = left;
 
 		viewSegments = new WorkspaceStyle.Segmented(true);
 		addViewSegment(VIEW_TYPE.SideView, trans.get("RocketPanel.view.Side"));
@@ -1219,6 +1231,7 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 			}
 		});
 		bar.add(view3dSelector);
+		bar = middle;
 
 		WorkspaceStyle.Segmented overlays = new WorkspaceStyle.Segmented(false);
 		JToggleButton dimensions = overlays.add(trans.get("RocketPanel.overlay.Dimensions"));
@@ -1247,7 +1260,7 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 			bar.add(caliperRibbonPanel);
 		}
 
-		bar.add(new JLabel(), "growx");
+		bar = right;
 		JLabel cpAt = WorkspaceStyle.text(trans.get("RocketPanel.cpAt"), 12, WorkspaceStyle.Keys.INK2);
 		bar.add(cpAt);
 		machChip = chipButton();
@@ -1266,6 +1279,7 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		zoomFitButton.setText(trans.get("RocketPanel.fit"));
 		styleChip(zoomFitButton);
 		bar.add(zoomFitButton);
+		bar = stages;
 
 		stageSelector.setVisible(document.getRocket().getStageCount() > 1);
 		document.getRocket().addComponentChangeListener(
@@ -1278,7 +1292,7 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		more.addActionListener(e -> showMoreMenu(more));
 		bar.add(more);
 		syncViewSegments();
-		return bar;
+		return rows;
 	}
 
 	private void addViewSegment(VIEW_TYPE type, String text) {

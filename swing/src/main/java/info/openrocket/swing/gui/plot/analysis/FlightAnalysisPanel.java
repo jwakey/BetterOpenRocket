@@ -48,6 +48,7 @@ import info.openrocket.core.simulation.FlightDataType;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.unit.UnitGroup;
 import info.openrocket.swing.gui.theme.WorkspaceStyle;
+import info.openrocket.swing.gui.widgets.WrapRows;
 import net.miginfocom.swing.MigLayout;
 
 /**
@@ -283,12 +284,12 @@ public class FlightAnalysisPanel extends JPanel {
 		runScroll.setBorder(null);
 		runScroll.setPreferredSize(new Dimension(WorkspaceStyle.px(260), WorkspaceStyle.px(180)));
 		left.add(runScroll, "hmin " + WorkspaceStyle.px(60));
-		JPanel runActions = new JPanel(new MigLayout("ins 0 12 8 12, gap " + WorkspaceStyle.px(6)));
+		// Wrapped, so a narrow column keeps every button whole
+		WrapRows runActions = new WrapRows(WorkspaceStyle.px(6), 0, WorkspaceStyle.toolButton(runNow, 11f),
+				WorkspaceStyle.toolButton(freeze, 11f), WorkspaceStyle.toolButton(remove, 11f));
 		runActions.setOpaque(false);
-		runActions.add(WorkspaceStyle.toolButton(runNow, 11f));
-		runActions.add(WorkspaceStyle.toolButton(freeze, 11f));
-		runActions.add(WorkspaceStyle.toolButton(remove, 11f));
-		left.add(runActions);
+		runActions.setBorder(WorkspaceStyle.pad(0, 12, 8, 12));
+		left.add(runActions, "wmin 0");
 
 		JPanel stack = new JPanel(new MigLayout("ins 0, gap " + WorkspaceStyle.px(4) + ", wrap 3"));
 		stack.setOpaque(false);
@@ -357,34 +358,40 @@ public class FlightAnalysisPanel extends JPanel {
 		JPanel middle = new JPanel(new MigLayout("ins 0, gap 0, wrap 1, fill", "[grow, fill]",
 				"[][grow 300, fill][][grow 100, fill]"));
 		middle.setBackground(WorkspaceStyle.color(WorkspaceStyle.Keys.PANEL));
-		JPanel header = new JPanel(new MigLayout("ins 0, gap " + WorkspaceStyle.px(8) + " 0, fillx",
-				"[][]push[][][][]"));
-		header.setBackground(WorkspaceStyle.color(WorkspaceStyle.Keys.PANEL));
-		header.setBorder(WorkspaceStyle.lines(0, 0, 1, 0, new java.awt.Insets(8, 12, 8, 12)));
-		header.add(WorkspaceStyle.caps(trans.get("FlightAnalysis.LinkedPlots")));
+		JPanel title = headerGroup();
+		title.add(WorkspaceStyle.caps(trans.get("FlightAnalysis.LinkedPlots")));
 		range = WorkspaceStyle.number("", 11.5f, WorkspaceStyle.Keys.INK2);
-		header.add(range);
-		header.add(WorkspaceStyle.text(trans.get("FlightAnalysis.Scrub.short"), 12, WorkspaceStyle.Keys.INK2));
+		title.add(range);
+		JPanel scrub = headerGroup();
+		scrub.add(WorkspaceStyle.text(trans.get("FlightAnalysis.Scrub.short"), 12, WorkspaceStyle.Keys.INK2));
 		timeChip = WorkspaceStyle.number("", 11.5f, WorkspaceStyle.Keys.PANEL);
 		timeChip.setFont(WorkspaceStyle.mono(11.5f, WorkspaceStyle.Weight.BOLD));
 		timeChip.setOpaque(true);
 		timeChip.setBackground(WorkspaceStyle.color(WorkspaceStyle.Keys.INK));
 		timeChip.setBorder(WorkspaceStyle.pad(2, 8, 2, 8));
-		header.add(timeChip);
+		scrub.add(timeChip);
 		WorkspaceStyle.Segmented stepper = new WorkspaceStyle.Segmented(false);
 		previous.setText("\u25C0 " + trans.get("FlightAnalysis.event"));
 		next.setText(trans.get("FlightAnalysis.event") + " \u25B6");
 		stepper.add(segment(previous));
 		stepper.add(segment(next));
-		header.add(stepper);
 		watchAt = WorkspaceStyle.toolButton(new JButton(), 12);
 		watchAt.putClientProperty(com.formdev.flatlaf.FlatClientProperties.STYLE, "arc: 10; focusWidth: 0;"
 				+ " innerFocusWidth: 0; borderWidth: 1; margin: 3,10,3,10; background: $OR.ws.panel;"
 				+ " borderColor: $OR.ws.accent; foreground: $OR.ws.accent");
 		watchAt.addActionListener(e -> playback.doClick());
-		header.add(watchAt);
-		middle.add(header);
+		// Wraps onto a second row when the plots are narrow, with the scrub controls kept to the right
+		WrapRows header = new WrapRows(WorkspaceStyle.px(8), 3, title, scrub, stepper, watchAt);
+		header.setBackground(WorkspaceStyle.color(WorkspaceStyle.Keys.PANEL));
+		header.setBorder(WorkspaceStyle.lines(0, 0, 1, 0, new java.awt.Insets(8, 12, 8, 12)));
+		middle.add(header, "wmin 0");
 		chart.setBorder(WorkspaceStyle.pad(4, 4, 0, 4));
+		chart.addOverlay(plots.getEventLabels());
+		// Draw at the real size, not stretched or squeezed from the default 300 to 1024 pixel range
+		chart.setMinimumDrawWidth(0);
+		chart.setMaximumDrawWidth(Integer.MAX_VALUE);
+		chart.setMinimumDrawHeight(0);
+		chart.setMaximumDrawHeight(Integer.MAX_VALUE);
 		middle.add(chart, "hmin " + WorkspaceStyle.px(200));
 		middle.add(bar(trans.get("FlightAnalysis.Events"), null, true));
 		JTable eventTable = new JTable(eventRows);
@@ -427,11 +434,18 @@ public class FlightAnalysisPanel extends JPanel {
 			public void componentResized(java.awt.event.ComponentEvent e) {
 				if (!placed && inner.getWidth() > 0) {
 					placed = true;
-					inner.setDividerLocation(inner.getWidth() - WorkspaceStyle.px(300));
+					int state = Math.max(WorkspaceStyle.px(240), Math.min(WorkspaceStyle.px(300), inner.getWidth() * 3 / 10));
+					inner.setDividerLocation(inner.getWidth() - state);
 				}
 			}
 		});
 		add(outer, BorderLayout.CENTER);
+	}
+
+	private static JPanel headerGroup() {
+		JPanel group = new JPanel(new MigLayout("ins 0, gap " + WorkspaceStyle.px(8) + " 0, aligny center"));
+		group.setOpaque(false);
+		return group;
 	}
 
 	private static JSplitPane workspaceSplit(Component a, Component b, double weight) {

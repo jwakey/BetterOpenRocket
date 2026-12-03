@@ -119,6 +119,7 @@ tasks.withType(JavaExec).configureEach {
 
 // Renders each workspace of the main window to PNG for comparison with artwork/ui-overhaul/mockups.
 // gradlew.bat swing:snapshot -Pork=<design file> [-Pout=<folder>] [-Pworkspaces=design,flight] [-Pselect=<part name>]
+// [-Pwidth=1440 -Pheight=980] to render at another window size
 tasks.register('snapshot', JavaExec) {
     group = 'verification'
     description = 'Renders the main window workspaces of a design to PNG files'
@@ -129,7 +130,8 @@ tasks.register('snapshot', JavaExec) {
     systemProperty 'snapshot.workspaces', project.findProperty('workspaces') ?: ''
     systemProperty 'snapshot.select', project.findProperty('select') ?: ''
     systemProperty 'snapshot.dispersion', project.findProperty('dispersion') ?: ''
-    args = [project.findProperty('ork') ?: '', project.findProperty('out') ?: "${buildDir}/snapshots"]
+    args = [project.findProperty('ork') ?: '', project.findProperty('out') ?: "${buildDir}/snapshots",
+            project.findProperty('width') ?: '1440', project.findProperty('height') ?: '980']
 }
 
 tasks.withType(Test).configureEach {

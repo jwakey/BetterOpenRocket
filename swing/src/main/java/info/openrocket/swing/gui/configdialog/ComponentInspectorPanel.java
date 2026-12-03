@@ -42,6 +42,7 @@ import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.rocketcomponent.RocketComponent;
 import info.openrocket.core.startup.Application;
 import info.openrocket.swing.gui.scalefigure.RocketPanel;
+import info.openrocket.swing.gui.theme.WorkspaceStyle;
 import info.openrocket.swing.gui.main.componenttree.ComponentTreeModel;
 import info.openrocket.swing.gui.util.GUIUtil;
 import info.openrocket.swing.gui.util.SwingPreferences;
@@ -63,9 +64,15 @@ public class ComponentInspectorPanel extends JPanel implements ComponentChangeLi
 	private static final Translator trans = Application.getTranslator();
 
 	/** Below this width the inspector counts as collapsed, and is reopened when the user asks to edit a component */
-	private static final int MIN_VISIBLE_WIDTH = 100;
+	public static final int MIN_VISIBLE_WIDTH = 100;
 	/** The default share of the window width given to the inspector */
-	private static final double DEFAULT_WIDTH_FRACTION = 0.35;
+	private static final double DEFAULT_WIDTH_FRACTION = 0.38;
+	/** The narrowest the inspector is made to fit a window, so its fields and labels stay readable */
+	private static final int MIN_FIT_WIDTH = 320;
+	/** The widest the inspector is made by default, as in the mockups */
+	private static final int MAX_DEFAULT_WIDTH = 480;
+	/** The largest share of the window the inspector takes, so the drawing keeps room */
+	private static final double MAX_WIDTH_FRACTION = 0.4;
 
 	private final OpenRocketDocument document;
 	private final TreeSelectionModel selectionModel;
@@ -395,7 +402,22 @@ public class ComponentInspectorPanel extends JPanel implements ComponentChangeLi
 	 * Returns the default width of the inspector in a window of the given width.
 	 */
 	public static int getDefaultWidth(int windowWidth) {
-		return (int) (windowWidth * DEFAULT_WIDTH_FRACTION);
+		return fitWidth(-1, windowWidth);
+	}
+
+	/**
+	 * Returns the width to give the inspector in a window of the given width: the width the user chose, or the
+	 * default if there is none, kept between a readable minimum and a share of the window that leaves room for the
+	 * drawing.
+	 *
+	 * @param preferred	the width the user chose, or a negative value for the default
+	 */
+	public static int fitWidth(int preferred, int windowWidth) {
+		int min = WorkspaceStyle.px(MIN_FIT_WIDTH);
+		int max = Math.max(min, (int) (windowWidth * MAX_WIDTH_FRACTION));
+		int width = preferred >= 0 ? preferred
+				: Math.min(WorkspaceStyle.px(MAX_DEFAULT_WIDTH), (int) (windowWidth * DEFAULT_WIDTH_FRACTION));
+		return Math.max(min, Math.min(width, max));
 	}
 
 	/**
