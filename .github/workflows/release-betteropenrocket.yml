@@ -1,7 +1,8 @@
 name: Release BetterOpenRocket
 
 # Every change merged into ui-overhaul is tested, built and published as a numbered GitHub release
-# (release-00.01.00, release-00.01.01, ...). The app's update check reads these releases and tells users when a newer one is out.
+# (release-00.01.00, release-00.01.01, ...) with installers for Windows, macOS and Linux and the plain jar.
+# The app's update check reads these releases and tells users when a newer one is out.
 
 on:
   push:
@@ -12,6 +13,11 @@ on:
       - 'artwork/**'
       - '.github/screenshots/**'
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the release (turn off to only test the build)
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -21,14 +27,106 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: Test, build and publish
+  build:
+    name: Test and build the jar
     # Windows, because the Swing tests need a desktop session and pass there
     runs-on: windows-latest
     timeout-minutes: 90
     defaults:
       run:
         shell: bash
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+
+    steps:
+      - name: Checkout repository and submodules
+        uses: actions/checkout@v7.0.1
+        with:
+          submodules: 'recursive'
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v6.1.0
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Choose the release version
+        id: version
+        run: |
+          # 00.01-SNAPSHOT becomes 00.01.00 for the first release, then 00.01.01, 00.01.02, ...
+          base=$(sed -n 's/^build.version=\([0-9.]*[0-9]\).*/\1/p' core/src/main/resources/build.properties)
+          last=$(git ls-remote --tags origin "refs/tags/release-${base}.*" \
+            | sed -n "s|.*refs/tags/release-${base}\.\([0-9]*\)$|\1|p" | sort -n | tail -1)
+          if [ -z "${last}" ]; then patch=0; else patch=$((10#${last} + 1)); fi
+          version=$(printf '%s.%02d' "${base}" "${patch}")
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Set the release version
+        run: bash .github/scripts/set-release-version.sh "${{ steps.version.outputs.version }}" "${GITHUB_REPOSITORY}"
+
+      # Run the two suites one after the other: run together they can hang on the live OpenGL tests
+      - name: Core tests
+        run: ./gradlew.bat core:test
+
+      - name: Swing tests
+        run: ./gradlew.bat swing:test -Dopenrocket.test.excludeLiveOpenGl=true
+
+      - name: Build the application jar
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          ./gradlew.bat shadowJar
+          mkdir -p dist
+          cp "build/libs/OpenRocket-${VERSION}.jar" "dist/BetterOpenRocket-${VERSION}.jar"
+
+      - name: Upload the jar
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-jar
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: |
+            core/build/reports/tests/
+            swing/build/reports/tests/
+
+  installers:
+    name: Build ${{ matrix.name }} installers
+    needs: build
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            runner: windows-latest
+            jars: shadowJarWindowsX64 shadowJarWindowsArm64
+            # Media IDs in install4j/betteropenrocket.install4j
+            media: '60,248'
+            files: '*.exe'
+          - name: macOS
+            runner: macos-latest
+            jars: shadowJarMacosX64 shadowJarMacosArm64
+            media: '213,240'
+            files: '*.dmg'
+          - name: Linux
+            runner: ubuntu-latest
+            jars: shadowJarLinuxX64 shadowJarLinuxArm64
+            media: '168,244'
+            files: '*.sh'
 
     steps:
       - name: Checkout repository and submodules
@@ -46,74 +144,90 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       - name: Set the release version
+        run: bash .github/scripts/set-release-version.sh "${{ needs.build.outputs.version }}" "${GITHUB_REPOSITORY}"
+
+      - name: Build and smoke-test the platform jars
         run: |
-          # 00.01-SNAPSHOT becomes 00.01.00 for the first release, then 00.01.01, 00.01.02, ...
-          base=$(sed -n 's/^build.version=\([0-9.]*[0-9]\).*/\1/p' core/src/main/resources/build.properties)
-          last=$(git ls-remote --tags origin "refs/tags/release-${base}.*" \
-            | sed -n "s|.*refs/tags/release-${base}\.\([0-9]*\)$|\1|p" | sort -n | tail -1)
-          if [ -z "${last}" ]; then patch=0; else patch=$((10#${last} + 1)); fi
-          version=$(printf '%s.%02d' "${base}" "${patch}")
-          sed -i "s/^build.version=.*/build.version=${version}/" core/src/main/resources/build.properties
-          echo "VERSION=${version}" >> "$GITHUB_ENV"
-          echo "Release version: ${version}"
+          if [ "${RUNNER_OS}" = "Windows" ]; then gradle=./gradlew.bat; else gradle=./gradlew; fi
+          "${gradle}" ${{ matrix.jars }} distributionSmokeTest --no-daemon
 
-      - name: Add this version to the release notes
+      - name: Set up install4j
+        id: install4j
+        uses: ./.github/actions/setup-install4j
+        with:
+          license-key: ${{ secrets.INSTALL4J_LICENSE_KEY }}
+
+      # Unsigned: Windows SmartScreen and macOS Gatekeeper ask users to confirm the first start
+      - name: Build the installers
+        env:
+          INSTALL4J_COMPILER: ${{ steps.install4j.outputs.compiler }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
-          # The welcome window after an update, and WelcomeInfoTest, read this version's section of ReleaseNotes.md
-          python - <<'PY'
-          import datetime, os
-          version = os.environ["VERSION"]
-          repo = os.environ["GITHUB_REPOSITORY"]
-          title = f"BetterOpenRocket {version} ({datetime.date.today().isoformat()})"
-          section = "\n".join([
-              f'<div id="{version}">', "", title, "-" * len(title), "",
-              "Welcome to the new version of BetterOpenRocket, the redesigned OpenRocket interface.", "",
-              f"See what changed on the release page: https://github.com/{repo}/releases/tag/release-{version}", "",
-              "</div>", "", ""])
-          path = "ReleaseNotes.md"
-          text = open(path, encoding="utf-8").read()
-          marker = text.index('<div id="')
-          open(path, "w", encoding="utf-8").write(text[:marker] + section + text[marker:])
-          PY
-          grep -n "<div id=\"${VERSION}\">" ReleaseNotes.md
+          mkdir -p install4j/media
+          "${INSTALL4J_COMPILER}" \
+            --disable-signing \
+            --build-ids=${{ matrix.media }} \
+            --release="${VERSION}" \
+            --destination="$(pwd)/install4j/media" \
+            install4j/betteropenrocket.install4j
+          ls -l install4j/media
+          count=$(find install4j/media -maxdepth 1 -name '${{ matrix.files }}' | wc -l)
+          if [ "${count}" -ne 2 ]; then
+            echo "::error::Expected two ${{ matrix.name }} installers, found ${count}."
+            exit 1
+          fi
 
-      # Run the two suites one after the other: run together they can hang on the live OpenGL tests
-      - name: Core tests
-        run: ./gradlew.bat core:test
+      - name: Upload the installers
+        uses: actions/upload-artifact@v7
+        with:
+          name: installers-${{ matrix.name }}
+          path: install4j/media/${{ matrix.files }}
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
 
-      - name: Swing tests
-        run: ./gradlew.bat swing:test -Dopenrocket.test.excludeLiveOpenGl=true
+  publish:
+    name: Publish the release
+    needs: [build, installers]
+    if: github.event_name == 'push' || inputs.publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
 
-      - name: Build the application jar
-        run: |
-          ./gradlew.bat shadowJar
-          cp build/libs/OpenRocket-${VERSION}.jar "BetterOpenRocket-${VERSION}.jar"
+    steps:
+      - name: Download the jar and installers
+        uses: actions/download-artifact@v7
+        with:
+          path: dist
+          merge-multiple: true
 
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
+          ls -l dist
           cat > release-notes.md <<EOF
-          Download **BetterOpenRocket-${VERSION}.jar** below and run it with Java 17 or newer:
+          **Download the installer for your computer below.** Java is included, so you do not need to install it.
 
-          \`\`\`
-          java -jar BetterOpenRocket-${VERSION}.jar
-          \`\`\`
+          | Computer | Download |
+          | --- | --- |
+          | Windows | \`BetterOpenRocket-${VERSION}-installer-Windows-x86_64.exe\` (ARM: \`...-Windows-Arm64.exe\`) |
+          | Mac with Apple silicon (M1 and later) | \`BetterOpenRocket-${VERSION}-installer-macOS-AppleSilicon.dmg\` |
+          | Mac with Intel | \`BetterOpenRocket-${VERSION}-installer-macOS-Intel.dmg\` |
+          | Linux | \`BetterOpenRocket-${VERSION}-installer-Linux-x86_64.sh\` (ARM: \`...-Linux-Arm64.sh\`) |
+
+          The installers are not code-signed yet. On Windows, if SmartScreen says "Windows protected your PC", choose **More info** and then **Run anyway**. On a Mac, if it says the app cannot be opened, open **System Settings > Privacy & Security** and choose **Open Anyway**.
+
+          Installing over an earlier version of BetterOpenRocket updates it. It installs next to OpenRocket and does not replace it.
+
+          **Prefer the plain jar?** Download \`BetterOpenRocket-${VERSION}.jar\` and run it with Java 17 or newer: \`java -jar BetterOpenRocket-${VERSION}.jar\`
 
           The app checks for new releases at startup and offers this page when one is out.
           EOF
-          gh release create "release-${VERSION}" "BetterOpenRocket-${VERSION}.jar" \
+          gh release create "release-${VERSION}" dist/* \
+            --repo "${GITHUB_REPOSITORY}" \
             --target "${GITHUB_SHA}" \
             --title "BetterOpenRocket ${VERSION}" \
             --notes-file release-notes.md \
             --generate-notes \
             --latest
-
-      - name: Upload test reports
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: test-reports
-          path: |
-            core/build/reports/tests/
-            swing/build/reports/tests/
