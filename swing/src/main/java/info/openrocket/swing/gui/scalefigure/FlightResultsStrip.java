@@ -243,7 +243,8 @@ public class FlightResultsStrip extends JPanel {
 	/** A value tile: a caps title, a big value and a line of detail */
 	private static final class Tile extends JPanel {
 		final JLabel value = WorkspaceStyle.number("", 19, WorkspaceStyle.Keys.INK);
-		final JLabel detail = WorkspaceStyle.number("", 11, WorkspaceStyle.Keys.MUTED);
+		/** Wraps onto a second line in a narrow tile, as in the mockups, instead of ending in an ellipsis */
+		final javax.swing.JTextArea detail = new javax.swing.JTextArea();
 
 		Tile(String title, boolean last) {
 			super(new MigLayout("ins 0, gap 0, wrap 1, fillx", "[grow, fill]"));
@@ -251,9 +252,24 @@ public class FlightResultsStrip extends JPanel {
 			setBorder(WorkspaceStyle.pad(8, 12, 8, 12));
 			value.setFont(WorkspaceStyle.mono(19, WorkspaceStyle.Weight.BOLD));
 			detail.setFont(WorkspaceStyle.mono(11, WorkspaceStyle.Weight.MEDIUM));
+			detail.setForeground(WorkspaceStyle.color(WorkspaceStyle.Keys.MUTED));
+			detail.setLineWrap(true);
+			detail.setWrapStyleWord(true);
+			detail.setEditable(false);
+			detail.setFocusable(false);
+			detail.setOpaque(false);
+			detail.setBorder(null);
+			detail.setMargin(new java.awt.Insets(0, 0, 0, 0));
 			add(WorkspaceStyle.caps(title), "wmin 0, gapbottom " + WorkspaceStyle.px(2));
 			add(value, "wmin 0, gapbottom " + WorkspaceStyle.px(2));
 			add(detail, "wmin 0");
+		}
+
+		/** The height this tile needs at the given width, with its detail wrapped to that width */
+		int heightAt(int width) {
+			java.awt.Insets insets = getInsets();
+			detail.setSize(Math.max(1, width - insets.left - insets.right), Short.MAX_VALUE);
+			return getPreferredSize().height;
 		}
 
 		void show(String text, String detailText, String detailColor) {
@@ -266,11 +282,20 @@ public class FlightResultsStrip extends JPanel {
 
 	/**
 	 * Lays the tiles out in one row, sharing the width, with the sparkline last at twice a tile's share. When the
-	 * row is too narrow for all of them, the sparkline moves to a row of its own below, as the mockup's tiles wrap.
+	 * row is too narrow for that, the tiles wrap into rows of as many as fit, as the mockup's tiles wrap, and the
+	 * sparkline fills the rest of the last row, or a row of its own if too little is left.
 	 */
 	private static final class TileRow extends JPanel {
-		private static final int TILE = 118;
-		private static final int SPARKLINE = 240;
+		/** The narrowest a tile gets before the tiles wrap, wide enough for a value such as "20.3 m/s" */
+		private static final int TILE = 150;
+		/** The sparkline's share of a row, in tiles */
+		private static final int SPARKLINE_TILES = 2;
+
+		/** The laid-out bounds of every child, with the sparkline last, and the height they need */
+		private record Arrangement(java.awt.Rectangle[] bounds, int height) {
+		}
+
+		private int arrangedHeight = -1;
 
 		TileRow() {
 			setOpaque(false);
@@ -286,12 +311,9 @@ public class FlightResultsStrip extends JPanel {
 				@Override
 				public java.awt.Dimension preferredLayoutSize(java.awt.Container parent) {
 					int tiles = parent.getComponentCount() - 1;
-					int width = WorkspaceStyle.px(TILE) * tiles + WorkspaceStyle.px(SPARKLINE);
-					int height = rowHeight();
-					if (wraps()) {
-						height += last().getPreferredSize().height;
-					}
-					return new java.awt.Dimension(width, height);
+					int oneRow = WorkspaceStyle.px(TILE) * (tiles + SPARKLINE_TILES);
+					int width = parent.getWidth() > 0 ? parent.getWidth() : oneRow;
+					return new java.awt.Dimension(Math.min(width, oneRow), arrange(width).height());
 				}
 
 				@Override
@@ -301,76 +323,89 @@ public class FlightResultsStrip extends JPanel {
 
 				@Override
 				public void layoutContainer(java.awt.Container parent) {
-					int count = parent.getComponentCount();
-					if (count == 0) {
+					if (parent.getComponentCount() == 0) {
 						return;
 					}
-					int tiles = count - 1;
-					int width = parent.getWidth();
-					int height = rowHeight();
-					if (wraps()) {
-						for (int i = 0; i < tiles; i++) {
-							int x0 = width * i / tiles;
-							int x1 = width * (i + 1) / tiles;
-							parent.getComponent(i).setBounds(x0, 0, x1 - x0, height);
-						}
-						last().setBounds(0, height, width, last().getPreferredSize().height);
-						return;
+					Arrangement arrangement = arrange(parent.getWidth());
+					for (int i = 0; i < parent.getComponentCount(); i++) {
+						parent.getComponent(i).setBounds(arrangement.bounds()[i]);
 					}
-					double extra = Math.max(0, width - WorkspaceStyle.px(TILE) * tiles - WorkspaceStyle.px(SPARKLINE));
-					double tile = WorkspaceStyle.px(TILE) + extra / (tiles + 2);
-					int x = 0;
-					for (int i = 0; i < tiles; i++) {
-						int next = (int) Math.round(tile * (i + 1));
-						parent.getComponent(i).setBounds(x, 0, next - x, height);
-						x = next;
+					if (arrangement.height() != arrangedHeight) {
+						// The height depends on the width, which is only known now
+						arrangedHeight = arrangement.height();
+						SwingUtilities.invokeLater(TileRow.this::revalidate);
 					}
-					last().setBounds(x, 0, width - x, height);
 				}
 			});
 		}
 
-		private java.awt.Component last() {
-			return getComponent(getComponentCount() - 1);
-		}
-
-		private boolean wraps() {
-			int tiles = getComponentCount() - 1;
-			return getWidth() > 0 && getWidth() < WorkspaceStyle.px(TILE) * tiles + WorkspaceStyle.px(SPARKLINE);
-		}
-
-		private int rowHeight() {
-			int height = 0;
-			for (int i = 0; i < getComponentCount() - 1; i++) {
-				height = Math.max(height, getComponent(i).getPreferredSize().height);
+		private Arrangement arrange(int width) {
+			int count = getComponentCount();
+			int tiles = count - 1;
+			java.awt.Rectangle[] bounds = new java.awt.Rectangle[count];
+			if (count == 0) {
+				return new Arrangement(bounds, 0);
 			}
-			return height;
-		}
-
-		@Override
-		public void setBounds(int x, int y, int width, int height) {
-			boolean wrapped = wraps();
-			super.setBounds(x, y, width, height);
-			if (wrapped != wraps()) {
-				// The height depends on the width
-				SwingUtilities.invokeLater(this::revalidate);
+			int unit = WorkspaceStyle.px(TILE);
+			// Columns per row, counting the sparkline as two when it shares the row
+			int columns = width >= unit * (tiles + SPARKLINE_TILES) ? tiles + SPARKLINE_TILES
+					: Math.max(2, Math.min(tiles, width / unit));
+			if (columns == tiles + SPARKLINE_TILES) {
+				int height = 0;
+				for (int i = 0; i < tiles; i++) {
+					bounds[i] = new java.awt.Rectangle(width * i / columns, 0,
+							width * (i + 1) / columns - width * i / columns, 0);
+					height = Math.max(height, ((Tile) getComponent(i)).heightAt(bounds[i].width));
+				}
+				int x = width * tiles / columns;
+				bounds[tiles] = new java.awt.Rectangle(x, 0, width - x, height);
+				for (int i = 0; i < tiles; i++) {
+					bounds[i].height = height;
+				}
+				return new Arrangement(bounds, height);
 			}
+			int y = 0;
+			int left = 0;
+			for (int first = 0; first < tiles; first += columns) {
+				int inRow = Math.min(columns, tiles - first);
+				int rowHeight = 0;
+				for (int c = 0; c < inRow; c++) {
+					int x0 = width * c / columns;
+					int x1 = width * (c + 1) / columns;
+					bounds[first + c] = new java.awt.Rectangle(x0, y, x1 - x0, 0);
+					rowHeight = Math.max(rowHeight, ((Tile) getComponent(first + c)).heightAt(x1 - x0));
+				}
+				for (int c = 0; c < inRow; c++) {
+					bounds[first + c].height = rowHeight;
+				}
+				boolean last = first + columns >= tiles;
+				if (last && columns - inRow >= SPARKLINE_TILES) {
+					left = width * inRow / columns;
+					bounds[tiles] = new java.awt.Rectangle(left, y, width - left, rowHeight);
+				}
+				y += rowHeight;
+			}
+			if (bounds[tiles] == null) {
+				int height = getComponent(tiles).getPreferredSize().height;
+				bounds[tiles] = new java.awt.Rectangle(0, y, width, height);
+				y += height;
+			}
+			return new Arrangement(bounds, y);
 		}
 
 		@Override
 		protected void paintComponent(java.awt.Graphics g) {
 			super.paintComponent(g);
 			g.setColor(WorkspaceStyle.color(WorkspaceStyle.Keys.LINE));
-			int count = getComponentCount();
-			for (int i = 0; i < count - 1; i++) {
+			// A line right of every tile that does not end its row, and a line above every row but the first
+			for (int i = 0; i < getComponentCount(); i++) {
 				java.awt.Rectangle b = getComponent(i).getBounds();
-				if (i < count - 2 || !wraps()) {
+				if (i < getComponentCount() - 1 && b.x + b.width < getWidth() - 1) {
 					g.drawLine(b.x + b.width - 1, b.y, b.x + b.width - 1, b.y + b.height);
 				}
-			}
-			if (wraps() && count > 0) {
-				int y = last().getY();
-				g.drawLine(0, y, getWidth(), y);
+				if (b.y > 0 && b.x == 0) {
+					g.drawLine(0, b.y, getWidth(), b.y);
+				}
 			}
 		}
 	}
@@ -390,13 +425,15 @@ public class FlightResultsStrip extends JPanel {
 		history.setEnabled(false);
 
 		JPanel header = new JPanel(new MigLayout("ins 0, gap " + WorkspaceStyle.px(10) + " 0, fillx",
-				"[][]push[][][]"));
+				"[0:pref, shrinkprio 50][0:pref, shrinkprio 200]push[0:pref, shrinkprio 150][][]"));
 		header.setBackground(WorkspaceStyle.color(WorkspaceStyle.Keys.SECTION));
 		header.setBorder(WorkspaceStyle.lines(0, 0, 1, 0, new java.awt.Insets(6, 12, 6, 12)));
-		header.add(WorkspaceStyle.caps(trans.get("FlightStrip.title")));
+		// In a narrow drawing column the run details give way first, then the deltas note, so the links stay whole
+		header.add(WorkspaceStyle.caps(trans.get("FlightStrip.title")), "wmin 0, shrinkprio 50");
 		runInfo = WorkspaceStyle.number("", 11, WorkspaceStyle.Keys.MUTED);
 		header.add(runInfo, "wmin 0, shrinkprio 200");
-		header.add(WorkspaceStyle.text(trans.get("FlightStrip.deltas"), 11.5f, WorkspaceStyle.Keys.INK2));
+		header.add(WorkspaceStyle.text(trans.get("FlightStrip.deltas"), 11.5f, WorkspaceStyle.Keys.INK2),
+				"wmin 0, shrinkprio 150");
 		JButton historyLink = WorkspaceStyle.link(history.getText());
 		historyLink.setFont(WorkspaceStyle.ui(12));
 		historyLink.setModel(history.getModel());

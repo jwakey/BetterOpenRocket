@@ -122,6 +122,11 @@ final class InspectorLook {
 			Object constraints = parent.getLayout() instanceof MigLayout mig ? mig.getComponentConstraints(slider) : null;
 			parent.remove(slider);
 			parent.add(javax.swing.Box.createRigidArea(new java.awt.Dimension(0, 0)), placeOnly(constraints), index);
+			if (parent.getLayout() instanceof MigLayout mig && constraints instanceof String text
+					&& text.toLowerCase(java.util.Locale.ROOT).contains("wrap")) {
+				// A slider that ends its row is in the last column, which the dialog sized for the slider
+				mig.setColumnConstraints(withoutLastColumnSize(mig.getColumnConstraints()));
+			}
 			return;
 		}
 		if (c instanceof UnitSelector unit) {
@@ -230,6 +235,31 @@ final class InspectorLook {
 	}
 
 	/** Returns the parts of a layout constraint that place a component, without those that size it. */
+	/**
+	 * Returns the column constraints with the size of the last column removed, so a column left with only the
+	 * placeholder of a removed slider takes no width. Other constraints of that column, and the other columns,
+	 * are kept.
+	 */
+	static Object withoutLastColumnSize(Object columns) {
+		if (!(columns instanceof String text)) {
+			return columns;
+		}
+		int open = text.lastIndexOf('[');
+		int close = text.lastIndexOf(']');
+		if (open < 0 || close < open) {
+			return columns;
+		}
+		StringBuilder kept = new StringBuilder();
+		for (String part : text.substring(open + 1, close).split(",")) {
+			String p = part.trim();
+			// A size is a number with an optional unit, or a min:pref:max triple of them
+			if (!p.isEmpty() && !p.matches("[0-9.:a-z%!]*[0-9][0-9.:a-z%!]*")) {
+				kept.append(kept.length() == 0 ? "" : ", ").append(p);
+			}
+		}
+		return text.substring(0, open + 1) + kept + text.substring(close);
+	}
+
 	private static String placeOnly(Object constraints) {
 		if (!(constraints instanceof String text)) {
 			return "";

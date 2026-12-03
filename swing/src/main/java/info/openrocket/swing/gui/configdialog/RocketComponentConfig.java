@@ -438,6 +438,12 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 		setBackground(info.openrocket.swing.gui.theme.WorkspaceStyle.color(
 				info.openrocket.swing.gui.theme.WorkspaceStyle.Keys.PANEL));
 		InspectorLook.styleHeader(this, component, nameLabel, componentNameField, presetComboBox, partsLibraryButton);
+		if (getLayout() instanceof MigLayout mig) {
+			// The dialog gave its spare height to the tabs; in the inspector the sections sit under the header, and
+			// spare height belongs below them, not in a gap under the header
+			mig.setRowConstraints("");
+			mig.setLayoutConstraints(String.valueOf(mig.getLayoutConstraints()).replace("fill,", "fillx,"));
+		}
 		for (Component c : sectionsPanel.getComponents()) {
 			if (c instanceof CollapsiblePanel section) {
 				section.useWorkspaceLook(false);
@@ -448,6 +454,19 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 		InspectorLook.style(sectionsPanel);
 		if (buttonPanel != null) {
 			InspectorLook.style(buttonPanel);
+		}
+		if (infoBtn != null) {
+			// A lone icon under the sections reads as a stray control; the inspector names what it shows instead
+			infoBtn.setSelectedIcon(null);
+			infoBtn.setIcon(null);
+			infoBtn.setText(trans.get("RocketCompCfg.btn.ComponentInfo.workspace"));
+			infoBtn.setFont(info.openrocket.swing.gui.theme.WorkspaceStyle.ui(12));
+			infoBtn.setForeground(info.openrocket.swing.gui.theme.WorkspaceStyle.color(
+					info.openrocket.swing.gui.theme.WorkspaceStyle.Keys.ACCENT));
+			infoBtn.setBorderPainted(false);
+			infoBtn.setContentAreaFilled(false);
+			infoBtn.setFocusPainted(false);
+			infoBtn.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
 		}
 	}
 
