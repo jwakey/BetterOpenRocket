@@ -72,6 +72,9 @@ final class FlightAnalysisChart {
 	/** An event drawn as a dashed line across the plots, labelled on the top plot */
 	record Mark(double seconds, String label) {}
 	private final List<ValueMarker> eventMarkers = new ArrayList<>();
+	/** The events labelled in the strip above the plots, in the workspace look */
+	private List<Mark> marks = List.of();
+	private final EventLabels eventLabels = new EventLabels();
 
 	public FlightAnalysisChart(FlightAnalysisModel model) {
 		this.model = model;
@@ -133,6 +136,9 @@ final class FlightAnalysisChart {
 			}
 		}
 		eventMarkers.clear();
+		this.marks = new ArrayList<>(marks);
+		this.marks.sort(java.util.Comparator.comparingDouble(Mark::seconds));
+		eventLabels.changed();
 		List<XYPlot> subs = combined.getSubplots();
 		if (subs.isEmpty()) {
 			return;
@@ -145,7 +151,7 @@ final class FlightAnalysisChart {
 		for (int i = 0; i < subs.size(); i++) {
 			for (Mark mark : marks) {
 				ValueMarker marker = new ValueMarker(timeUnit.toUnit(mark.seconds()), line, dashed);
-				if (i == 0) {
+				if (i == 0 && !workspaceLook) {
 					marker.setLabel(mark.label());
 					marker.setLabelFont(font);
 					marker.setLabelPaint(text);
@@ -226,6 +232,10 @@ final class FlightAnalysisChart {
 				NumberAxis axis = new NumberAxis(workspaceLook ? null : axisLabel(axisTypes.get(entry.getKey()),
 						entry.getKey().getDefaultUnit()));
 				axis.setAutoRangeIncludesZero(false);
+				if (workspaceLook) {
+					// Headroom, so the traces stay clear of the plot's title
+					axis.setUpperMargin(0.2);
+				}
 				styleAxis(axis, text, border, axisFont, labelFont);
 				sub.setRangeAxis(entry.getValue(), axis);
 				sub.setRangeAxisLocation(entry.getValue(), entry.getValue() % 2 == 0
@@ -250,7 +260,7 @@ final class FlightAnalysisChart {
 				sub.mapDatasetToRangeAxis(d, axes.get(units(type)));
 
 				if (type.equals(FlightDataType.TYPE_STABILITY)) {
-					addStabilityLimits(sub, d, unit);
+					addStabilityLimits(sub, d, unit, workspaceLook);
 				}
 			}
 
@@ -259,7 +269,8 @@ final class FlightAnalysisChart {
 		}
 
 		if (workspaceLook) {
-			chart.setPadding(new RectangleInsets(4, 4, 4, 8));
+			// Room above the top plot for the event labels
+			chart.setPadding(new RectangleInsets(WorkspaceStyle.px(EventLabels.HEIGHT), 4, 4, 8));
 			timeAxis.setLabel(null);
 			timeAxis.setAxisLineVisible(false);
 		}
@@ -276,18 +287,94 @@ final class FlightAnalysisChart {
 		cursor.setValue(timeUnit.toUnit(seconds));
 	}
 
-	private static void addStabilityLimits(XYPlot plot, int dataset, Unit unit) {
+	/** The overlay that labels the events above the plots, to add to the chart's panel in the workspace look. */
+	org.jfree.chart.panel.Overlay getEventLabels() {
+		return eventLabels;
+	}
+
+	/**
+	 * Labels the events in a strip above the top plot, each over a small arrow at its time. Events too close to
+	 * label apart share one label, and a label that fits in neither of the two rows is left out; the event table
+	 * lists every event.
+	 */
+	private final class EventLabels extends org.jfree.chart.panel.AbstractOverlay
+			implements org.jfree.chart.panel.Overlay {
+		static final int ROWS = 2;
+		static final int HEIGHT = 34;
+
+		void changed() {
+			fireOverlayChanged();
+		}
+
+		@Override
+		public void paintOverlay(java.awt.Graphics2D g2, org.jfree.chart.ChartPanel panel) {
+			org.jfree.chart.ChartRenderingInfo info = panel.getChartRenderingInfo();
+			if (!workspaceLook || marks.isEmpty() || info == null || info.getPlotInfo().getSubplotCount() == 0) {
+				return;
+			}
+			java.awt.geom.Rectangle2D area = info.getPlotInfo().getSubplotInfo(0).getDataArea();
+			java.awt.geom.Point2D topLeft = panel.translateJava2DToScreen(
+					new java.awt.geom.Point2D.Double(area.getMinX(), area.getMinY()));
+			java.awt.geom.Point2D bottomRight = panel.translateJava2DToScreen(
+					new java.awt.geom.Point2D.Double(area.getMaxX(), area.getMaxY()));
+			java.awt.Graphics2D g = (java.awt.Graphics2D) g2.create();
+			g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+			g.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING,
+					java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+			g.setFont(WorkspaceStyle.mono(9.5f));
+			g.setColor(WorkspaceStyle.color(WorkspaceStyle.Keys.MUTED));
+			java.awt.FontMetrics fm = g.getFontMetrics();
+			double left = topLeft.getX();
+			double right = bottomRight.getX();
+			int arrowY = (int) topLeft.getY() - 4;
+			double[] rowEnd = new double[ROWS];
+			java.util.Arrays.fill(rowEnd, Double.NEGATIVE_INFINITY);
+			int i = 0;
+			while (i < marks.size()) {
+				double x = screenX(panel, area, marks.get(i).seconds());
+				// Events within a few pixels of each other share a label
+				int j = i + 1;
+				while (j < marks.size() && screenX(panel, area, marks.get(j).seconds()) - x < 6) {
+					j++;
+				}
+				String label = marks.get(i).label() + (j - i > 1 ? " +" + (j - i - 1) : "");
+				i = j;
+				if (x < left - 1 || x > right + 1) {
+					continue;
+				}
+				g.fillPolygon(new int[] { (int) x - 3, (int) x + 3, (int) x }, new int[] { arrowY - 4, arrowY - 4, arrowY },
+						3);
+				int width = fm.stringWidth(label);
+				double textX = Math.max(left, Math.min(right - width, x - width / 2.0));
+				for (int row = 0; row < ROWS; row++) {
+					if (textX > rowEnd[row] + 10) {
+						g.drawString(label, (float) textX, arrowY - 6 - fm.getDescent() - row * fm.getHeight());
+						rowEnd[row] = textX + width;
+						break;
+					}
+				}
+			}
+			g.dispose();
+		}
+
+		private double screenX(org.jfree.chart.ChartPanel panel, java.awt.geom.Rectangle2D area, double seconds) {
+			double x = timeAxis.valueToJava2D(timeUnit.toUnit(seconds), area, combined.getDomainAxisEdge());
+			return panel.translateJava2DToScreen(new java.awt.geom.Point2D.Double(x, area.getMinY())).getX();
+		}
+	}
+
+	private static void addStabilityLimits(XYPlot plot, int dataset, Unit unit, boolean workspaceLook) {
 		SwingPreferences prefs = (SwingPreferences) Application.getPreferences();
 		double min = prefs.getFlightLimitMinStability();
 		double max = prefs.getFlightLimitMaxStability();
 		Color color = UITheme.getColor(UITheme.Keys.WARNING);
 		if (min > 0) {
 			addBand(plot, dataset, -Double.MAX_VALUE, unit.toUnit(min), color);
-			addLimit(plot, dataset, unit.toUnit(min), color, "FlightAnalysis.Minimum");
+			addLimit(plot, dataset, unit.toUnit(min), color, "FlightAnalysis.Minimum", workspaceLook);
 		}
 		if (max > 0) {
 			addBand(plot, dataset, unit.toUnit(max), Double.MAX_VALUE, color);
-			addLimit(plot, dataset, unit.toUnit(max), color, "FlightAnalysis.Maximum");
+			addLimit(plot, dataset, unit.toUnit(max), color, "FlightAnalysis.Maximum", workspaceLook);
 		}
 	}
 
@@ -297,10 +384,19 @@ final class FlightAnalysisChart {
 		plot.addRangeMarker(dataset, band, Layer.BACKGROUND);
 	}
 
-	private static void addLimit(XYPlot plot, int dataset, double value, Color color, String key) {
+	private static void addLimit(XYPlot plot, int dataset, double value, Color color, String key,
+			boolean workspaceLook) {
 		ValueMarker marker = new ValueMarker(value, color, new BasicStroke(1));
 		marker.setLabel(Application.getTranslator().get(key));
-		marker.setLabelPaint(UITheme.getColor(UITheme.Keys.TEXT));
+		marker.setLabelPaint(workspaceLook ? WorkspaceStyle.color(WorkspaceStyle.Keys.MUTED)
+				: UITheme.getColor(UITheme.Keys.TEXT));
+		// At the right end, just below the line, inside the band and clear of the traces
+		marker.setLabelFont(workspaceLook ? WorkspaceStyle.mono(9f)
+				: GUIUtil.createUIFont(GUIUtil.UI_FONT_STYLE_REGULAR, 10f, 0f));
+		marker.setLabelAnchor(RectangleAnchor.BOTTOM_RIGHT);
+		marker.setLabelTextAnchor(org.jfree.chart.ui.TextAnchor.TOP_RIGHT);
+		marker.setLabelOffset(new RectangleInsets(2, 4, 2, 4));
+		marker.setLabelBackgroundColor(new Color(0, 0, 0, 0));
 		plot.addRangeMarker(dataset, marker, Layer.FOREGROUND);
 	}
 
