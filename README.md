@@ -16,15 +16,26 @@ BetterOpenRocket is a redesigned desktop interface for [OpenRocket](https://gith
 
 ## Download and run
 
-1. Download `BetterOpenRocket-<version>.jar` from the [latest release](https://github.com/jwakey/BetterOpenRocket/releases/latest).
-2. Install Java 17 or newer if you do not have it.
-3. Run it, using the name of the file you downloaded:
+Open the [latest release](https://github.com/jwakey/BetterOpenRocket/releases/latest) and download the installer for your computer. Java is included, so you do not need to install it.
 
-   ```
-   java -jar BetterOpenRocket-00.01.00.jar
-   ```
+| Computer | Download |
+| --- | --- |
+| Windows | `BetterOpenRocket-<version>-installer-Windows-x86_64.exe` (`-Windows-Arm64.exe` for ARM) |
+| Mac with Apple silicon (M1 and later) | `BetterOpenRocket-<version>-installer-macOS-AppleSilicon.dmg` |
+| Mac with Intel | `BetterOpenRocket-<version>-installer-macOS-Intel.dmg` |
+| Linux | `BetterOpenRocket-<version>-installer-Linux-x86_64.sh` (`-Linux-Arm64.sh` for ARM) |
 
-**Updates:** every improvement is published as a new numbered release. When one is out, the app tells you at startup and links to its download page. Download the new jar and use it in place of the old one; your preferences and designs carry over.
+The installers are not code-signed yet, so your computer asks you to confirm the first time:
+
+- **Windows:** if SmartScreen says "Windows protected your PC", choose **More info** and then **Run anyway**.
+- **Mac:** if it says the app cannot be opened, open **System Settings > Privacy & Security** and choose **Open Anyway**.
+- **Linux:** run the installer with `sh BetterOpenRocket-<version>-installer-Linux-x86_64.sh`.
+
+BetterOpenRocket installs next to OpenRocket and does not replace it.
+
+**Prefer a single file?** Each release also has `BetterOpenRocket-<version>.jar`. Install Java 17 or newer and run it with `java -jar BetterOpenRocket-<version>.jar`.
+
+**Updates:** every improvement is published as a new numbered release. When one is out, the app tells you at startup and links to its download page. Run the new installer and it updates your installed copy; your preferences and designs carry over.
 
 Prefer the old window? Turn off **Preferences > General > Main window with a workspace header** and open a new design window. The docked inspector, the flight results strip, the contribution strips and the docked motor picker each have their own switch in the preferences too.
 
@@ -99,7 +110,7 @@ Run the tests with `.\gradlew.bat core:test` and then `.\gradlew.bat swing:test`
 
 ## Status
 
-The redesign is a work in progress. It has been checked on Windows. Linux and macOS should work but have not been tested. Known gaps against the design mockups, such as weather forecasts on the Site workspace and per-part actions in the command bar, are listed in [`artwork/ui-overhaul/PROGRESS.md`](artwork/ui-overhaul/PROGRESS.md). The design brief and the mockups are in [`artwork/ui-overhaul`](artwork/ui-overhaul).
+The redesign is a work in progress. It has been checked on Windows. Linux and macOS, and their installers, should work but have not been tested. Known gaps against the design mockups, such as weather forecasts on the Site workspace and per-part actions in the command bar, are listed in [`artwork/ui-overhaul/PROGRESS.md`](artwork/ui-overhaul/PROGRESS.md). The design brief and the mockups are in [`artwork/ui-overhaul`](artwork/ui-overhaul).
 
 Found a problem? [Open an issue](https://github.com/jwakey/BetterOpenRocket/issues).
 

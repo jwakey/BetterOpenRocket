@@ -2,6 +2,22 @@
 Originally a separate repository of Justin Hanna's, now a directory
 with its own commit history in the openrocket repository.
 
+# BetterOpenRocket installers
+
+BetterOpenRocket builds its installers from `betteropenrocket.install4j`, a copy
+of `openrocket.install4j` with these changes:
+
+* Its own name, install ID and Windows ProgID, so it installs next to OpenRocket
+  and never upgrades, moves or removes an OpenRocket installation or its `.ork`
+  registration.
+* No code signing or notarization, and no Explorer thumbnail handler (OpenRocket
+  builds and signs that separately).
+
+The release workflow `.github/workflows/release-betteropenrocket.yml` builds the
+Windows, macOS and Linux installers with the `INSTALL4J_LICENSE_KEY` repository
+secret and publishes them with each numbered release. `openrocket.install4j` and
+the `build-*.yml` workflows are OpenRocket's and are not used by BetterOpenRocket.
+
 # OpenRocket Supported Installers
 The [OpenRocket](http://www.openrocket.info) project will do its best
 to publish installers for the following platforms.
