@@ -21,8 +21,8 @@ runs:
       if: runner.os == 'Linux'
       shell: bash
       env:
-        INSTALL4J_VERSION: '12.0.5'
-        INSTALL4J_DOWNLOAD_SHA256: '5ed89ffd644888a7b82ce918da7bd227811505e1e002d53bc68de21fa6179df6'
+        INSTALL4J_VERSION: '13.2'
+        INSTALL4J_DOWNLOAD_SHA256: 'e91c60e9741e27599e3aad6075c1ba1a3901ae05a85e035984a01b606602e8a0'
       run: |
         version_for_url=${INSTALL4J_VERSION//./_}
         archive="$RUNNER_TEMP/install4j-$INSTALL4J_VERSION.tar.gz"
@@ -48,8 +48,8 @@ runs:
       if: runner.os == 'macOS'
       shell: bash
       env:
-        INSTALL4J_VERSION: '12.0.5'
-        INSTALL4J_DOWNLOAD_SHA256: 'ba83037d61ae2c54f8ef15d44b7552b89df72406cb7c17ee5a81411dddd2f3fa'
+        INSTALL4J_VERSION: '13.2'
+        INSTALL4J_DOWNLOAD_SHA256: '63b16da48cbbb9402a6332b47e0bc9b4bc702446276b0eaa1e28fead0b38524e'
       run: |
         version_for_url=${INSTALL4J_VERSION//./_}
         dmg="$RUNNER_TEMP/install4j-$INSTALL4J_VERSION.dmg"
@@ -80,8 +80,8 @@ runs:
       if: runner.os == 'Windows'
       shell: pwsh
       env:
-        INSTALL4J_VERSION: '12.0.5'
-        INSTALL4J_DOWNLOAD_SHA256: 'dedc8313bfab2545b88f3a1c6c852f567bb6e8e193fba8b9af2d8e3ea53bb362'
+        INSTALL4J_VERSION: '13.2'
+        INSTALL4J_DOWNLOAD_SHA256: 'b204f757a9a6a8f5a6631c8d3bf0f1f608d31b0899c66353d267fd24dbbd3641'
       run: |
         $versionForUrl = $env:INSTALL4J_VERSION.Replace('.', '_')
         $archive = Join-Path $env:RUNNER_TEMP "install4j-$($env:INSTALL4J_VERSION).zip"
