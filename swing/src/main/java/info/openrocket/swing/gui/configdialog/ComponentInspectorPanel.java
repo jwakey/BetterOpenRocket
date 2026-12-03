@@ -66,7 +66,7 @@ public class ComponentInspectorPanel extends JPanel implements ComponentChangeLi
 	/** Below this width the inspector counts as collapsed, and is reopened when the user asks to edit a component */
 	public static final int MIN_VISIBLE_WIDTH = 100;
 	/** The default share of the window width given to the inspector */
-	private static final double DEFAULT_WIDTH_FRACTION = 0.36;
+	private static final double DEFAULT_WIDTH_FRACTION = 0.38;
 	/** The narrowest the inspector is made to fit a window, so its fields and labels stay readable */
 	private static final int MIN_FIT_WIDTH = 320;
 	/** The widest the inspector is made by default, as in the mockups */
