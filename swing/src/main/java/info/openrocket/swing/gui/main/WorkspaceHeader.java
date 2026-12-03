@@ -342,8 +342,9 @@ public class WorkspaceHeader extends JPanel {
 
 	/**
 	 * Lays out the brand, workspace switch, configuration and command field in one row, the command field taking
-	 * the free width, and the undo button and simulation state after them; on narrow windows those move to a
-	 * second row.
+	 * the free width, and the undo button and simulation state after them. On narrow windows the undo button and
+	 * simulation state move to a second row, and the configuration and command field join them there when the
+	 * first row has no room for them.
 	 */
 	private class HeaderLayout implements LayoutManager {
 		private static final int MIN_SEARCH = 260;
@@ -356,16 +357,31 @@ public class WorkspaceHeader extends JPanel {
 		public void removeLayoutComponent(Component comp) {
 		}
 
-		private boolean twoRows(int width) {
+		private int gap() {
+			return WorkspaceStyle.px(10);
+		}
+
+		private int inner(int width) {
 			Insets in = getInsets();
-			int gap = WorkspaceStyle.px(10);
-			int used = in.left + in.right;
+			return width - in.left - in.right;
+		}
+
+		/** Whether everything fits in one row, with the command field at least its minimum width */
+		private boolean oneRow(int width) {
+			int used = 0;
 			for (Component c : getComponents()) {
 				if (c != search) {
-					used += c.getPreferredSize().width + gap;
+					used += c.getPreferredSize().width + gap();
 				}
 			}
-			return width - used < WorkspaceStyle.px(MIN_SEARCH);
+			return inner(width) - used >= WorkspaceStyle.px(MIN_SEARCH);
+		}
+
+		/** Whether, on two rows, the configuration and command field stay on the first row */
+		private boolean searchOnFirstRow(int width) {
+			int used = brand.getPreferredSize().width + nav.getPreferredSize().width
+					+ configButton.getPreferredSize().width + 3 * gap();
+			return inner(width) - used >= WorkspaceStyle.px(MIN_SEARCH);
 		}
 
 		private int rowHeight() {
@@ -380,8 +396,8 @@ public class WorkspaceHeader extends JPanel {
 		public Dimension preferredLayoutSize(Container parent) {
 			Insets in = getInsets();
 			int width = parent.getWidth() > 0 ? parent.getWidth() : WorkspaceStyle.px(1440);
-			int rows = twoRows(width) ? 2 : 1;
-			int h = rows * rowHeight() + (rows - 1) * WorkspaceStyle.px(10);
+			int rows = oneRow(width) ? 1 : 2;
+			int h = rows * rowHeight() + (rows - 1) * gap();
 			return new Dimension(width, h + in.top + in.bottom);
 		}
 
@@ -393,27 +409,38 @@ public class WorkspaceHeader extends JPanel {
 		@Override
 		public void layoutContainer(Container parent) {
 			Insets in = getInsets();
-			int gap = WorkspaceStyle.px(10);
+			int gap = gap();
 			int h = rowHeight();
-			boolean two = twoRows(parent.getWidth());
-			int x = in.left;
+			int width = parent.getWidth();
+			boolean one = oneRow(width);
+			boolean searchFirst = one || searchOnFirstRow(width);
+			int right = width - in.right;
 			int y = in.top;
-			int right = parent.getWidth() - in.right;
-			int tailWidth = tail.getPreferredSize().width;
-			for (Component c : new Component[] { brand, nav, configButton }) {
-				Dimension d = c.getPreferredSize();
-				c.setBounds(x, y + (h - d.height) / 2, d.width, d.height);
-				x += d.width + gap;
+			int x = place(brand, in.left, y, h, gap);
+			x = place(nav, x, y, h, gap);
+			if (!searchFirst) {
+				// Second row: configuration, command field, then undo and state at the right
+				x = in.left;
+				y += h + gap;
 			}
-			int searchEnd = two ? right : right - tailWidth - gap;
+			x = place(configButton, x, y, h, gap);
+			Dimension td = tail.getPreferredSize();
+			boolean tailBesideSearch = one || !searchFirst;
+			int searchEnd = tailBesideSearch ? right - td.width - gap : right;
 			Dimension sd = search.getPreferredSize();
 			search.setBounds(x, y + (h - sd.height) / 2, Math.max(0, searchEnd - x), sd.height);
-			Dimension td = tail.getPreferredSize();
-			if (two) {
-				tail.setBounds(in.left, y + h + gap + (h - td.height) / 2, td.width, td.height);
-			} else {
+			if (tailBesideSearch) {
 				tail.setBounds(right - td.width, y + (h - td.height) / 2, td.width, td.height);
+			} else {
+				int tailY = in.top + h + gap;
+				tail.setBounds(in.left, tailY + (h - td.height) / 2, td.width, td.height);
 			}
+		}
+
+		private int place(Component c, int x, int y, int h, int gap) {
+			Dimension d = c.getPreferredSize();
+			c.setBounds(x, y + (h - d.height) / 2, d.width, d.height);
+			return x + d.width + gap;
 		}
 	}
 
