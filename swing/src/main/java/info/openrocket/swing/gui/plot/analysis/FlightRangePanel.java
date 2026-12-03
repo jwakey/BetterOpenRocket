@@ -75,10 +75,10 @@ final class FlightRangePanel extends JPanel {
 		try {
 			g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 			g.setColor(getForeground());
-			g.drawString(FlightPlaybackScene.label("Range"), 8, 16);
-			int diameter = Math.min(getWidth() - 24, getHeight() - 70);
+			g.setFont(getFont());
+			int diameter = Math.min(getWidth() - 24, getHeight() - 56);
 			if (diameter < 10) return;
-			int cx = getWidth() / 2, cy = 26 + diameter / 2;
+			int cx = getWidth() / 2, cy = 12 + diameter / 2;
 			double scale = diameter / (2 * extent);
 			g.drawLine(cx - 4, cy, cx + 4, cy);
 			g.drawLine(cx, cy-4, cx, cy+4);
@@ -96,8 +96,8 @@ final class FlightRangePanel extends JPanel {
 			double east = current.x / RenderingConstants.WORLD_SCALE, north = -current.z / RenderingConstants.WORLD_SCALE;
 			g.fillOval(cx + (int)(east*scale)-3, cy - (int)(north*scale)-3, 7, 7);
 			g.setColor(getForeground());
-			g.drawString(UnitGroup.UNITS_DISTANCE.toStringUnit(2 * extent), 8, diameter + 44);
-			if (!ellipse.isEmpty()) g.drawString(FlightPlaybackScene.label("Ellipse"), 8, diameter + 62);
+			g.drawString(UnitGroup.UNITS_DISTANCE.toStringUnit(2 * extent), 12, diameter + 32);
+			if (!ellipse.isEmpty()) g.drawString(FlightPlaybackScene.label("Ellipse"), 12, diameter + 48);
 		} finally { g.dispose(); }
 	}
 
