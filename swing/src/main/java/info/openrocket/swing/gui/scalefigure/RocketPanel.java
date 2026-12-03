@@ -166,6 +166,7 @@ import javax.imageio.ImageIO;
 
 import info.openrocket.swing.gui.theme.UITheme;
 import info.openrocket.swing.gui.theme.WorkspaceStyle;
+import info.openrocket.swing.gui.widgets.WrapRows;
 import info.openrocket.swing.gui.widgets.NativeFileChooser;
 
 import static info.openrocket.core.preferences.DocumentPreferences.PREF_SHOW_WARNINGS;
@@ -1206,7 +1207,7 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		middle.setOpaque(false);
 		right.setOpaque(false);
 		stages.setOpaque(false);
-		ToolbarRows rows = new ToolbarRows(WorkspaceStyle.px(8), 2, left, middle, right, stages);
+		WrapRows rows = new WrapRows(WorkspaceStyle.px(8), 2, left, middle, right, stages);
 		rows.setBackground(WorkspaceStyle.color(WorkspaceStyle.Keys.PANEL));
 		rows.setBorder(WorkspaceStyle.lines(0, 0, 1, 0, new java.awt.Insets(7, 12, 7, 12)));
 		JPanel bar = left;
@@ -1292,104 +1293,6 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		bar.add(more);
 		syncViewSegments();
 		return rows;
-	}
-
-	/**
-	 * A toolbar of groups of controls laid out like words: in one row while they fit, and otherwise wrapped onto
-	 * more rows. The last groups keep to the right of whatever row they are on. Its minimum width is that of the
-	 * widest group, so it never makes the panel it is in wider than its rows need.
-	 */
-	private static final class ToolbarRows extends JPanel {
-		private final JComponent[] groups;
-		private final int gap;
-		/** The index of the first group kept to the right */
-		private final int firstRight;
-		private int laidOutHeight = -1;
-
-		ToolbarRows(int gap, int rightGroups, JComponent... groups) {
-			this.groups = groups;
-			this.gap = gap;
-			this.firstRight = groups.length - rightGroups;
-			setLayout(null);
-			for (JComponent group : groups) {
-				add(group);
-			}
-		}
-
-		/** Lays the groups out at the given width, if bounds is not null, and returns the height they need */
-		private int arrange(int width, java.awt.Rectangle[] bounds) {
-			java.awt.Insets in = getInsets();
-			int inner = width - in.left - in.right;
-			java.awt.Rectangle[] r = new java.awt.Rectangle[groups.length];
-			int x = 0;
-			int y = 0;
-			int rowHeight = 0;
-			int rowStart = 0;
-			for (int i = 0; i <= groups.length; i++) {
-				boolean end = i == groups.length;
-				Dimension size = end ? null : groups[i].isVisible() ? groups[i].getPreferredSize() : new Dimension(0, 0);
-				if (end || (x > 0 && x + gap + size.width > inner)) {
-					// Finish the row: center its groups vertically and move its right groups to the right edge
-					int right = in.left + inner;
-					for (int j = i - 1; j >= rowStart && j >= firstRight; j--) {
-						r[j].x = Math.max(r[j].x, right - r[j].width);
-						right = r[j].x - gap;
-					}
-					for (int j = rowStart; j < i; j++) {
-						r[j].y += (rowHeight - r[j].height) / 2;
-					}
-					if (end) {
-						break;
-					}
-					y += rowHeight + gap / 2;
-					x = 0;
-					rowHeight = 0;
-					rowStart = i;
-				}
-				int left = x == 0 ? 0 : x + gap;
-				r[i] = new java.awt.Rectangle(in.left + left, in.top + y, Math.min(size.width, inner), size.height);
-				x = left + size.width;
-				rowHeight = Math.max(rowHeight, size.height);
-			}
-			if (bounds != null) {
-				System.arraycopy(r, 0, bounds, 0, r.length);
-			}
-			return y + rowHeight + in.top + in.bottom;
-		}
-
-		@Override
-		public Dimension getPreferredSize() {
-			java.awt.Insets in = getInsets();
-			int oneRow = in.left + in.right;
-			for (JComponent group : groups) {
-				oneRow += group.getPreferredSize().width + gap;
-			}
-			return new Dimension(oneRow, arrange(getWidth() > 0 ? getWidth() : Integer.MAX_VALUE / 2, null));
-		}
-
-		@Override
-		public Dimension getMinimumSize() {
-			java.awt.Insets in = getInsets();
-			int widest = 0;
-			for (JComponent group : groups) {
-				widest = Math.max(widest, group.getPreferredSize().width);
-			}
-			return new Dimension(widest + in.left + in.right, getPreferredSize().height);
-		}
-
-		@Override
-		public void doLayout() {
-			java.awt.Rectangle[] bounds = new java.awt.Rectangle[groups.length];
-			int height = arrange(getWidth(), bounds);
-			for (int i = 0; i < groups.length; i++) {
-				groups[i].setBounds(bounds[i]);
-			}
-			if (height != laidOutHeight) {
-				// The height depends on the width, which is only known now
-				laidOutHeight = height;
-				SwingUtilities.invokeLater(this::revalidate);
-			}
-		}
 	}
 
 	private void addViewSegment(VIEW_TYPE type, String text) {
