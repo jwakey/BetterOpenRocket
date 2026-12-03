@@ -1,7 +1,6 @@
 # LLM contribution guidelines
 
-These instructions apply to AI coding agents and contributors using them in OpenRocket. Read [CONTRIBUTING.md](CONTRIBUTING.md) 
-before making changes. The person submitting a PR is responsible for understanding every change, verifying it, and 
+These instructions apply to AI coding agents and contributors using them in OpenRocket. The person submitting a PR is responsible for understanding every change, verifying it, and 
 responding to review. AI assistance does not replace that responsibility.
 
 ## Changes

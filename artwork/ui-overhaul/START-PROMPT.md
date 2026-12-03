@@ -5,7 +5,7 @@ Paste this into the coding agent (for example Claude Code) from the root of the 
 I'm redesigning OpenRocket's desktop interface. The full brief is in `artwork/ui-overhaul/HANDOFF.md`, with rendered screens in `artwork/ui-overhaul/mockups/png/` and plain-HTML versions in `artwork/ui-overhaul/mockups/html/`.
 
 Before doing anything else:
-1. Read `AGENTS.md`, `CONTRIBUTING.md`, and `artwork/ui-overhaul/HANDOFF.md` in full.
+1. Read `AGENTS.md` and `artwork/ui-overhaul/HANDOFF.md` in full.
 2. Look at every PNG in `artwork/ui-overhaul/mockups/png/`.
 3. Check that each class the brief references still exists where it says, and tell me about anything that has moved or changed.
 4. Confirm you can build and run the app and the test suite, and tell me the exact commands.
