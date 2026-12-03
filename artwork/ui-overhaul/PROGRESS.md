@@ -1,12 +1,12 @@
 # UI overhaul progress
 
-Shared state for any agent working on the overhaul. Read this, `AGENTS.md`, `CONTRIBUTING.md` and `HANDOFF.md` before starting. Update this file (status, branch, PR, known issues, next step) before you stop, and push it.
+Shared state for any agent working on the overhaul. Read this, `AGENTS.md` and `HANDOFF.md` before starting. Update this file (status, branch, PR, known issues, next step) before you stop, and push it.
 
 ## Working rules
 
 - Joe has delegated the whole overhaul. Work autonomously through the HANDOFF build order; no need to wait for a plan OK. Push step branches, open PRs into `ui-overhaul` on `jwakey/BetterOpenRocket`, and merge them once tests pass.
 - Never push to or open PRs against `openrocket/openrocket` (the `upstream` remote's push URL is disabled on purpose). Never commit to `unstable`.
-- One branch per step: `ui/NN-short-name` off `ui-overhaul`. Atomic commits as `CONTRIBUTING.md` describes.
+- One branch per step: `ui/NN-short-name` off `ui-overhaul`. Atomic commits.
 - Stay in Swing. Use the existing undo, `UnitSelector`/`UnitGroup`, `SwingPreferences`, `UITheme`, and `l10n/messages.properties` for every string.
 - Mockup numbers are sample data; never hard-code them.
 - No `.ork` format or simulation changes unless the step says so. Step 6 (launch sites) may touch `.ork`: pick the least invasive storage and explain it in the PR.

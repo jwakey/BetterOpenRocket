@@ -29,7 +29,7 @@ The mockups use web fonts and a hex palette. In the app, use the existing Swing 
 
 ## Rules that apply to everything
 
-1. Read `AGENTS.md` and `CONTRIBUTING.md` in the repo root before writing code, and follow them. They take precedence over this brief where they conflict. Key points: one concrete problem per PR, follow existing patterns, no speculative abstractions or new dependencies without saying why, test on behaviour, and report only checks you actually ran.
+1. Read `AGENTS.md` in the repo root before writing code, and follow it. It takes precedence over this brief where they conflict. Key points: one concrete problem per PR, follow existing patterns, no speculative abstractions or new dependencies without saying why, test on behaviour, and report only checks you actually ran.
 2. Upstream asks that broad changes be discussed with maintainers before implementation. All work happens in the fork `jwakey/BetterOpenRocket`. The `ui-overhaul` branch is the integration branch; each step below gets its own branch off `ui-overhaul` (for example `ui/01-docked-inspector`) and a PR back into `ui-overhaul` on the fork. Never open PRs against `openrocket/openrocket` and never commit to `unstable`; the human will decide whether and how to propose anything upstream.
 3. Stay in Swing. Use MigLayout and the existing component, unit, and preference infrastructure: `UnitSelector` and `UnitGroup` for every number with a unit, `SwingPreferences` for persisted settings, and `core/src/main/resources/l10n/messages.properties` for every user-visible string (no hard-coded English).
 4. Every model edit goes through the existing undo system (`OpenRocketDocument.startUndo` / `stopUndo` / `addUndoPosition`). No OK/Cancel buffers.

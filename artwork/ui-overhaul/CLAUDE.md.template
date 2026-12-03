@@ -5,7 +5,7 @@ Copy this file to `CLAUDE.md` in the repo root (it is gitignored upstream, so it
 This is Joe's fork of OpenRocket (`jwakey/BetterOpenRocket`), used to build a redesigned desktop interface.
 
 Read before any work:
-- `AGENTS.md` and `CONTRIBUTING.md` (upstream rules; they win on conflicts)
+- `AGENTS.md` (upstream rules; it wins on conflicts)
 - `artwork/ui-overhaul/HANDOFF.md` (scope, build order, rules)
 - `artwork/ui-overhaul/mockups/png/` (the target screens)
 
@@ -13,7 +13,7 @@ Workflow:
 - `ui-overhaul` is the integration branch. One branch per HANDOFF step, named `ui/NN-short-name`, branched from `ui-overhaul`, PR back into `ui-overhaul` on `jwakey/BetterOpenRocket`.
 - Never commit to `unstable`. Never open PRs or push to `openrocket/openrocket`.
 - Plan first: for each step, post a short plan and wait for Joe's OK before writing code.
-- Atomic commits, as CONTRIBUTING.md describes.
+- Atomic commits.
 
 Build and test (Windows, from the repo root):
 - `gradlew.bat run` to launch the app
