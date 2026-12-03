@@ -55,6 +55,7 @@ import info.openrocket.swing.gui.simulation.LandingDispersionResultsDialog;
 import info.openrocket.swing.gui.simulation.MultiLevelWindEditDialog;
 import info.openrocket.swing.gui.simulation.RecoveryFieldBoundary;
 import info.openrocket.swing.gui.theme.WorkspaceStyle;
+import info.openrocket.swing.gui.widgets.WrapRows;
 import info.openrocket.swing.gui.theme.WorkspaceStyle.Keys;
 import info.openrocket.swing.gui.theme.WorkspaceStyle.Weight;
 import net.miginfocom.swing.MigLayout;
@@ -147,18 +148,20 @@ class SiteWorkspacePanel extends JPanel {
 	private JComponent buildCenter() {
 		JPanel center = new JPanel(new BorderLayout());
 		center.setBackground(WorkspaceStyle.color(Keys.PANEL));
-		JPanel bar = new JPanel(new MigLayout("ins 8 12 8 12, gap 8, aligny center, fillx", "[][]push[][]"));
-		bar.setBackground(WorkspaceStyle.color(Keys.PANEL));
-		bar.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, WorkspaceStyle.color(Keys.LINE)));
-		bar.add(WorkspaceStyle.caps(trans.get("Site.dispersion")));
+		JPanel title = new JPanel(new MigLayout("ins 0, gap 8, aligny center"));
+		title.setOpaque(false);
+		title.add(WorkspaceStyle.caps(trans.get("Site.dispersion")));
 		runInfo.setFont(WorkspaceStyle.mono(12));
-		bar.add(runInfo, "wmin 0");
+		title.add(runInfo);
 		fieldButton.setToolTipText(trans.get("Site.drawField.ttip"));
 		fieldButton.addActionListener(e -> openResults());
 		exportButton.setToolTipText(trans.get("Site.export.ttip"));
 		exportButton.addActionListener(e -> exportCsv());
-		bar.add(fieldButton);
-		bar.add(exportButton);
+		// Wraps onto a second row when the map is narrow, with the buttons kept to the right
+		WrapRows bar = new WrapRows(px(8), 2, title, fieldButton, exportButton);
+		bar.setBackground(WorkspaceStyle.color(Keys.PANEL));
+		bar.setBorder(BorderFactory.createCompoundBorder(
+				BorderFactory.createMatteBorder(0, 0, 1, 0, WorkspaceStyle.color(Keys.LINE)), WorkspaceStyle.pad(8, 12, 8, 12)));
 		center.add(bar, BorderLayout.NORTH);
 
 		JPanel map = new JPanel(new BorderLayout());

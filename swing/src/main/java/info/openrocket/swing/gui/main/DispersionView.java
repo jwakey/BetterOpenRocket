@@ -49,6 +49,26 @@ class DispersionView extends JComponent {
 		setMinimumSize(new Dimension(px(200), px(200)));
 	}
 
+	/** Splits text into lines no wider than the given width, breaking between words. */
+	private static List<String> wrap(String text, FontMetrics fm, int width) {
+		List<String> lines = new java.util.ArrayList<>();
+		StringBuilder line = new StringBuilder();
+		for (String word : text.split(" ")) {
+			if (line.length() > 0 && fm.stringWidth(line + " " + word) > width) {
+				lines.add(line.toString());
+				line.setLength(0);
+			}
+			if (line.length() > 0) {
+				line.append(' ');
+			}
+			line.append(word);
+		}
+		if (line.length() > 0) {
+			lines.add(line.toString());
+		}
+		return lines;
+	}
+
 	/** Shows landings, or an empty map with a message when there are none. */
 	void setLandings(List<LandingPoint> points, List<RecoveryFieldBoundary.Vertex> field, String empty) {
 		this.points = List.copyOf(points);
@@ -227,12 +247,21 @@ class DispersionView extends JComponent {
 		if (points.isEmpty() && !empty.isEmpty()) {
 			g2.setFont(WorkspaceStyle.ui(13));
 			fm = g2.getFontMetrics();
-			int tw = fm.stringWidth(empty);
-			int bx = (w - tw) / 2 - px(12), by = h / 2 - px(40);
+			// Wrapped onto as many lines as the map's width needs
+			List<String> lines = wrap(empty, fm, Math.max(px(80), w - px(72)));
+			int tw = 0;
+			for (String line : lines) {
+				tw = Math.max(tw, fm.stringWidth(line));
+			}
+			int th = lines.size() * fm.getHeight();
+			int bx = (w - tw) / 2 - px(12), by = h / 2 - px(32) - th;
 			g2.setColor(WorkspaceStyle.color(Keys.PANEL));
-			g2.fill(new RoundRectangle2D.Double(bx, by, tw + px(24), fm.getHeight() + px(16), px(6), px(6)));
+			g2.fill(new RoundRectangle2D.Double(bx, by, tw + px(24), th + px(16), px(6), px(6)));
 			g2.setColor(WorkspaceStyle.color(Keys.INK2));
-			g2.drawString(empty, bx + px(12), by + px(8) + fm.getAscent());
+			for (int i = 0; i < lines.size(); i++) {
+				String line = lines.get(i);
+				g2.drawString(line, (w - fm.stringWidth(line)) / 2, by + px(8) + fm.getAscent() + i * fm.getHeight());
+			}
 		}
 		g2.setColor(WorkspaceStyle.color(Keys.LINE));
 		g2.setStroke(new BasicStroke(1f));
