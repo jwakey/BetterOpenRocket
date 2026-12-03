@@ -110,7 +110,7 @@ Run the tests with `.\gradlew.bat core:test` and then `.\gradlew.bat swing:test`
 
 ## Status
 
-The redesign is a work in progress. The app has been checked on Windows; Linux and macOS should work but have not been tested. The Windows, macOS and Linux installers are built automatically for every release but have not yet been tried by hand on each system. Known gaps against the design mockups, such as weather forecasts on the Site workspace and per-part actions in the command bar, are listed in [`artwork/ui-overhaul/PROGRESS.md`](artwork/ui-overhaul/PROGRESS.md). The design brief and the mockups are in [`artwork/ui-overhaul`](artwork/ui-overhaul).
+The redesign is a work in progress. The app has been checked on Windows; Linux and macOS should work but have not been tested. The Windows, macOS and Linux installers are built automatically for every release but have not yet been tried by hand on each system. Known gaps against the design mockups include weather forecasts on the Site workspace and per-part actions in the command bar.
 
 Found a problem? [Open an issue](https://github.com/jwakey/BetterOpenRocket/issues).
 
