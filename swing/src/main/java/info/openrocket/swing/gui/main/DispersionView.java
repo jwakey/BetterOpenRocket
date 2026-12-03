@@ -43,6 +43,9 @@ class DispersionView extends JComponent {
 	private double windSpeed = Double.NaN;
 	private double windFrom = Double.NaN;
 	private String empty = "";
+	/** The pad's position in degrees, for the aerial imagery; NaN for none */
+	private double latitude = Double.NaN;
+	private double longitude = Double.NaN;
 
 	DispersionView() {
 		setPreferredSize(new Dimension(px(600), px(480)));
@@ -78,11 +81,48 @@ class DispersionView extends JComponent {
 		repaint();
 	}
 
+	/** Sets the pad's position, in degrees, to show the aerial imagery around it. */
+	void setSite(double latitude, double longitude) {
+		if (latitude != this.latitude || longitude != this.longitude) {
+			this.latitude = latitude;
+			this.longitude = longitude;
+			repaint();
+		}
+	}
+
 	/** Sets the wind shown in the corner: its speed and the bearing it comes from, in radians. */
 	void setWind(double speed, double from) {
 		this.windSpeed = speed;
 		this.windFrom = from;
 		repaint();
+	}
+
+	/**
+	 * Draws the imagery around the pad, if it is loaded, and starts loading it otherwise. The image is a square of a
+	 * power of two metres across that covers the whole map, so zooming a little does not fetch a new one.
+	 */
+	private boolean paintImagery(Graphics2D g2, int w, int h, double scale, double cx, double cy) {
+		if (!Double.isFinite(latitude) || !Double.isFinite(longitude) || !SiteImagery.covers(latitude, longitude)) {
+			return false;
+		}
+		double reach = Math.max(Math.max(Math.abs(cx), Math.abs(w - cx)), Math.max(Math.abs(cy), Math.abs(h - cy)))
+				/ scale;
+		double half = Math.max(128, Math.pow(2, Math.ceil(Math.log(reach) / Math.log(2))));
+		java.awt.image.BufferedImage image = SiteImagery.get(latitude, longitude, half, this::repaint);
+		if (image == null) {
+			return false;
+		}
+		Graphics2D g = (Graphics2D) g2.create();
+		g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+		int x = (int) Math.round(cx - half * scale);
+		int y = (int) Math.round(cy - half * scale);
+		int size = (int) Math.round(2 * half * scale);
+		g.drawImage(image, x, y, size, size, null);
+		java.awt.Color canvas = WorkspaceStyle.color(Keys.CANVAS);
+		g.setColor(new java.awt.Color(canvas.getRed(), canvas.getGreen(), canvas.getBlue(), 80));
+		g.fillRect(0, 0, w, h);
+		g.dispose();
+		return true;
 	}
 
 	/** Returns a round number of about the given size: 1, 2 or 5 times a power of ten. */
@@ -128,11 +168,17 @@ class DispersionView extends JComponent {
 			minN = Math.min(minN, v.north());
 			maxN = Math.max(maxN, v.north());
 		}
-		double span = Math.max(Math.max(maxE - minE, maxN - minN), 100);
+		// With aerial imagery, show at least the field around the pad rather than a blurry close-up
+		boolean aerial = Double.isFinite(latitude) && Double.isFinite(longitude)
+				&& SiteImagery.covers(latitude, longitude);
+		double span = Math.max(Math.max(maxE - minE, maxN - minN), aerial ? 400 : 100);
 		double scale = Math.min(w, h) / (span * 1.15);
 		double cx = w / 2.0 - (minE + maxE) / 2 * scale;
 		double cy = h / 2.0 + (minN + maxN) / 2 * scale;
 		AffineTransform world = new AffineTransform(scale, 0, 0, -scale, cx, cy);
+
+		// Aerial imagery under everything, faded so the grid and landings stay readable
+		boolean imagery = paintImagery(g2, w, h, scale, cx, cy);
 
 		// Grid
 		double grid = niceStep(span / 6);
@@ -243,6 +289,12 @@ class DispersionView extends JComponent {
 		String gridText = String.format(trans.get("Site.grid"), UnitGroup.UNITS_DISTANCE.toStringUnit(grid));
 		FontMetrics fm = g2.getFontMetrics();
 		g2.drawString(gridText, w - fm.stringWidth(gridText) - px(12), h - px(10));
+
+		if (imagery) {
+			g2.setFont(WorkspaceStyle.mono(9));
+			g2.setColor(WorkspaceStyle.color(Keys.MUTED));
+			g2.drawString(trans.get("Site.imagery.credit"), px(10), px(8) + g2.getFontMetrics().getAscent());
+		}
 
 		if (points.isEmpty() && !empty.isEmpty()) {
 			g2.setFont(WorkspaceStyle.ui(13));

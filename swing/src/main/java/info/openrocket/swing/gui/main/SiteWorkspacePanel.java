@@ -81,6 +81,7 @@ class SiteWorkspacePanel extends JPanel {
 	private final JPanel left = column();
 	private final JLabel runInfo = WorkspaceStyle.text("", 12, Keys.MUTED);
 	private final DispersionView view = new DispersionView();
+	private final DispersionView3D view3d = new DispersionView3D();
 	private final JPanel tiles = new JPanel(new MigLayout("ins 0, gap 0, fill", "[grow,fill,sg t][grow,fill,sg t]"
 			+ "[grow,fill,sg t][grow,fill,sg t]"));
 	private final JButton fieldButton = WorkspaceStyle.toolButton(trans.get("Site.drawField"));
@@ -157,17 +158,27 @@ class SiteWorkspacePanel extends JPanel {
 		fieldButton.addActionListener(e -> openResults());
 		exportButton.setToolTipText(trans.get("Site.export.ttip"));
 		exportButton.addActionListener(e -> exportCsv());
+		// The flat map or the 3D view of every flight path
+		java.awt.CardLayout cards = new java.awt.CardLayout();
+		JPanel map = new JPanel(cards);
+		WorkspaceStyle.Segmented mode = new WorkspaceStyle.Segmented(true);
+		javax.swing.JToggleButton flat = mode.add(trans.get("Site.view.map"));
+		javax.swing.JToggleButton depth = mode.add(trans.get("Site.view.3d"));
+		flat.addActionListener(e -> cards.show(map, "map"));
+		depth.addActionListener(e -> cards.show(map, "3d"));
 		// Wraps onto a second row when the map is narrow, with the buttons kept to the right
-		WrapRows bar = new WrapRows(px(8), 2, title, fieldButton, exportButton);
+		WrapRows bar = new WrapRows(px(8), 3, title, mode, fieldButton, exportButton);
 		bar.setBackground(WorkspaceStyle.color(Keys.PANEL));
 		bar.setBorder(BorderFactory.createCompoundBorder(
 				BorderFactory.createMatteBorder(0, 0, 1, 0, WorkspaceStyle.color(Keys.LINE)), WorkspaceStyle.pad(8, 12, 8, 12)));
 		center.add(bar, BorderLayout.NORTH);
 
-		JPanel map = new JPanel(new BorderLayout());
 		map.setBackground(WorkspaceStyle.color(Keys.PANEL));
 		map.setBorder(WorkspaceStyle.pad(10, 12, 10, 12));
-		map.add(view, BorderLayout.CENTER);
+		map.add(view3d, "3d");
+		map.add(view, "map");
+		depth.setSelected(true);
+		cards.show(map, "3d");
 		center.add(map, BorderLayout.CENTER);
 
 		tiles.setBackground(WorkspaceStyle.color(Keys.PANEL));
@@ -262,13 +273,17 @@ class SiteWorkspacePanel extends JPanel {
 			left.repaint();
 			return;
 		}
-		JPanel title = new JPanel(new MigLayout("ins 12 12 4 12, fillx", "[grow]"));
+		JPanel title = new JPanel(new MigLayout("ins 12 12 4 12, fillx", "[grow][]"));
 		title.setOpaque(false);
 		String name = simulation.getLaunchSiteName().isEmpty() ? trans.get("Matrix.defaultSite")
 				: simulation.getLaunchSiteName();
 		JLabel site = WorkspaceStyle.text(name, 16, Keys.INK);
 		site.setFont(WorkspaceStyle.ui(16, Weight.BOLD));
 		title.add(site, "wmin 0");
+		JButton sites = WorkspaceStyle.link(trans.get("Site.sites"));
+		sites.setToolTipText(trans.get("Site.sites.ttip"));
+		sites.addActionListener(e -> showSites(sites));
+		title.add(sites);
 		left.add(title);
 
 		JPanel pad = fields(trans.get("Site.pad.title"));
@@ -293,6 +308,7 @@ class SiteWorkspacePanel extends JPanel {
 		left.add(pad);
 
 		left.add(windSection());
+		left.add(forecastSection());
 
 		JPanel air = fields(trans.get("Site.atmosphere"));
 		JCheckBox isa = check(new BooleanModel(draft, "ISAAtmosphere"), "Site.isa");
@@ -360,6 +376,141 @@ class SiteWorkspacePanel extends JPanel {
 		});
 		wind.add(mode, "growx 0");
 		return wind;
+	}
+
+	// ---- Launch sites and the forecast ----
+
+	/** Offers the well-known launch sites; picking one fills in the pad's position and elevation. */
+	private void showSites(JComponent anchor) {
+		javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
+		for (LaunchSites.Site known : LaunchSites.US) {
+			javax.swing.JMenuItem item = new javax.swing.JMenuItem(known.name() + ", " + known.place());
+			item.addActionListener(e -> useSite(known));
+			menu.add(item);
+		}
+		menu.show(anchor, 0, anchor.getHeight());
+	}
+
+	private void useSite(LaunchSites.Site known) {
+		syncing = true;
+		try {
+			draft.setLaunchLatitude(known.latitude());
+			draft.setLaunchLongitude(known.longitude());
+			draft.setLaunchAltitude(known.elevation());
+		} finally {
+			syncing = false;
+		}
+		document.startUndo(trans.get("Matrix.editSite"));
+		try {
+			MatrixEditor.applySite(document, simulation.getFlightConfigurationId(), known.name(), draft);
+		} finally {
+			document.stopUndo();
+		}
+		forecast = null;
+		rebuildLeft();
+		refreshResults();
+	}
+
+	/** The forecast loaded for the pad, or null */
+	private List<NoaaForecast.Hour> forecast;
+	private double forecastLatitude = Double.NaN;
+	private double forecastLongitude = Double.NaN;
+
+	private JPanel forecastSection() {
+		JPanel panel = section(trans.get("Site.forecast"));
+		panel.setLayout(new MigLayout("wrap 1, fillx, ins 12 12 12 12, gap 0 6", "[grow,fill]"));
+		double lat = draft.getLaunchLatitude();
+		double lon = draft.getLaunchLongitude();
+		if (!SiteImagery.covers(lat, lon)) {
+			panel.add(wrapping(trans.get("Site.forecast.usOnly")));
+			return panel;
+		}
+		if (forecast == null || lat != forecastLatitude || lon != forecastLongitude) {
+			JButton load = WorkspaceStyle.toolButton(trans.get("Site.forecast.get"));
+			JLabel status = WorkspaceStyle.text("", 12, Keys.MUTED);
+			load.addActionListener(e -> loadForecast(load, status, lat, lon));
+			panel.add(load, "growx 0");
+			panel.add(status, "wmin 0");
+			return panel;
+		}
+		if (forecast.isEmpty()) {
+			panel.add(wrapping(trans.get("Site.forecast.none")));
+			return panel;
+		}
+		java.time.format.DateTimeFormatter format = java.time.format.DateTimeFormatter
+				.ofPattern("EEE d MMM, HH:mm").withZone(java.time.ZoneId.systemDefault());
+		javax.swing.JComboBox<String> when = new javax.swing.JComboBox<>();
+		for (NoaaForecast.Hour hour : forecast) {
+			when.addItem(format.format(hour.time()));
+		}
+		when.setFont(WorkspaceStyle.ui(12.5f));
+		panel.add(when);
+		javax.swing.JTextArea summary = wrapping("");
+		panel.add(summary, "wmin 0");
+		JButton use = WorkspaceStyle.toolButton(trans.get("Site.forecast.use"));
+		panel.add(use, "growx 0");
+		Runnable show = () -> summary.setText(describe(forecast.get(Math.max(0, when.getSelectedIndex()))));
+		when.addActionListener(e -> show.run());
+		show.run();
+		use.addActionListener(e -> {
+			NoaaForecast.Hour hour = forecast.get(Math.max(0, when.getSelectedIndex()));
+			draft.setWindModelType(WindModelType.AVERAGE);
+			draft.setWindSpeedAverage(hour.windSpeed());
+			if (Double.isFinite(hour.windFrom())) {
+				draft.setWindDirection(hour.windFrom());
+			}
+			draft.setWindTurbulenceIntensity(hour.turbulence());
+			rebuildLeft();
+		});
+		return panel;
+	}
+
+	private void loadForecast(JButton load, JLabel status, double lat, double lon) {
+		load.setEnabled(false);
+		status.setText(trans.get("Site.forecast.loading"));
+		new SwingWorker<List<NoaaForecast.Hour>, Void>() {
+			@Override
+			protected List<NoaaForecast.Hour> doInBackground() throws Exception {
+				return NoaaForecast.fetch(lat, lon);
+			}
+
+			@Override
+			protected void done() {
+				try {
+					forecast = get();
+					forecastLatitude = lat;
+					forecastLongitude = lon;
+					rebuildLeft();
+				} catch (Exception e) {
+					Throwable cause = e.getCause() != null ? e.getCause() : e;
+					status.setText(String.format(trans.get("Site.forecast.failed"), cause.getMessage()));
+					load.setEnabled(true);
+				}
+			}
+		}.execute();
+	}
+
+	/** The wind, gusts, sky and ceiling of a forecast hour, and whether the ceiling is below the apogee. */
+	private String describe(NoaaForecast.Hour hour) {
+		var speed = UnitGroup.UNITS_WINDSPEED.getDefaultUnit();
+		var distance = UnitGroup.UNITS_DISTANCE.getDefaultUnit();
+		String from = Double.isFinite(hour.windFrom())
+				? UnitGroup.UNITS_ANGLE.getDefaultUnit().toStringUnit(hour.windFrom()) : "-";
+		StringBuilder text = new StringBuilder(String.format(trans.get("Site.forecast.wind"),
+				speed.toStringUnit(hour.windSpeed()), from,
+				Double.isFinite(hour.gust()) ? speed.toStringUnit(hour.gust()) : "-"));
+		String sky = Double.isFinite(hour.skyCover())
+				? UnitGroup.UNITS_RELATIVE.getDefaultUnit().toStringUnit(hour.skyCover()) : "-";
+		text.append('\n').append(Double.isFinite(hour.ceiling())
+				? String.format(trans.get("Site.forecast.sky"), sky, distance.toStringUnit(hour.ceiling()))
+				: String.format(trans.get("Site.forecast.skyNoCeiling"), sky));
+		double apogee = simulation == null || simulation.getSimulatedData() == null ? Double.NaN
+				: simulation.getSimulatedData().getMaxAltitude();
+		if (Double.isFinite(hour.ceiling()) && apogee > hour.ceiling()) {
+			text.append('\n').append(String.format(trans.get("Site.forecast.belowApogee"),
+					distance.toStringUnit(apogee)));
+		}
+		return text.toString();
 	}
 
 	private static JLabel mono(String text) {
@@ -639,15 +790,28 @@ class SiteWorkspacePanel extends JPanel {
 		if (simulation != null) {
 			var options = simulation.getOptions();
 			view.setWind(options.getWindSpeedAverage(), options.getWindDirection());
+			view.setSite(options.getLaunchLatitude(), options.getLaunchLongitude());
+			view3d.setSite(options.getLaunchLatitude(), options.getLaunchLongitude());
 		}
 		refreshVaries();
 
 		LandingBody body = result == null ? null : mainBody(result);
 		List<LandingPoint> points = body == null ? List.of() : result.getLandingPoints(body.bodyId());
 		RecoveryFieldBoundary field = simulation == null ? null : RecoveryFieldBoundary.forSimulation(simulation);
-		view.setLandings(points, field == null ? List.of() : field.vertices(), simulation == null ? ""
+		String emptyText = simulation == null ? ""
 				: running ? String.format(trans.get("Site.running"), progress)
-				: String.format(trans.get("Site.empty"), runs));
+				: String.format(trans.get("Site.empty"), runs);
+		view.setLandings(points, field == null ? List.of() : field.vertices(), emptyText);
+		List<List<MonteCarloBranchResult.GroundPoint>> paths = new ArrayList<>();
+		if (body != null) {
+			for (MonteCarloRunResult run : result.getRunResults()) {
+				MonteCarloBranchResult branch = run.getBranchResult(body.bodyId());
+				if (branch != null && run.getFailureMessage(body.bodyId()) == null && !branch.groundTrack().isEmpty()) {
+					paths.add(branch.groundTrack());
+				}
+			}
+		}
+		view3d.setScene(paths, nominalPath(), points, field == null ? List.of() : field.vertices(), emptyText);
 
 		if (running) {
 			runInfo.setText(String.format(trans.get("Site.running"), progress));
@@ -665,6 +829,30 @@ class SiteWorkspacePanel extends JPanel {
 		refreshSpread(body);
 		revalidate();
 		repaint();
+	}
+
+	/** The nominal flight's path from the simulation's own results, in metres east, north and up from the pad. */
+	private List<MonteCarloBranchResult.GroundPoint> nominalPath() {
+		if (simulation == null || simulation.getSimulatedData() == null
+				|| simulation.getSimulatedData().getBranchCount() == 0) {
+			return List.of();
+		}
+		var branch = simulation.getSimulatedData().getBranch(0);
+		List<Double> east = branch.get(info.openrocket.core.simulation.FlightDataType.TYPE_POSITION_X);
+		List<Double> north = branch.get(info.openrocket.core.simulation.FlightDataType.TYPE_POSITION_Y);
+		List<Double> up = branch.get(info.openrocket.core.simulation.FlightDataType.TYPE_ALTITUDE);
+		if (east == null || north == null || up == null) {
+			return List.of();
+		}
+		int count = Math.min(east.size(), Math.min(north.size(), up.size()));
+		int stride = Math.max(1, count / 1500);
+		List<MonteCarloBranchResult.GroundPoint> path = new ArrayList<>();
+		for (int i = 0; i < count; i += stride) {
+			if (Double.isFinite(east.get(i)) && Double.isFinite(north.get(i))) {
+				path.add(new MonteCarloBranchResult.GroundPoint(east.get(i), north.get(i), up.get(i)));
+			}
+		}
+		return path;
 	}
 
 	private int settingsRunCount() {
