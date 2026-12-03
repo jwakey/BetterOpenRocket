@@ -320,19 +320,37 @@ public final class MonteCarloSimulationRunner {
 		return results;
 	}
 
-	/** Keep a bounded set of recorded positions for displaying the ensemble on a range map. */
+	/**
+	 * Keep a bounded set of recorded positions, with their altitude, for showing the ensemble on a range map and in
+	 * 3D. The samples are spread evenly over the recorded steps, and apogee is always one of them.
+	 */
 	static List<MonteCarloBranchResult.GroundPoint> groundTrack(FlightDataBranch branch) {
 		List<Double> east = branch.getView(FlightDataType.TYPE_POSITION_X);
 		List<Double> north = branch.getView(FlightDataType.TYPE_POSITION_Y);
+		List<Double> altitude = branch.getView(FlightDataType.TYPE_ALTITUDE);
 		if (east == null || north == null || east.isEmpty()) {
 			return List.of();
 		}
-		int samples = Math.min(east.size(), 128);
-		List<MonteCarloBranchResult.GroundPoint> points = new ArrayList<>(samples);
+		int count = Math.min(east.size(), north.size());
+		int samples = Math.min(count, 256);
+		java.util.TreeSet<Integer> indices = new java.util.TreeSet<>();
 		for (int i = 0; i < samples; i++) {
-			int index = (int) ((long) i * (east.size() - 1) / Math.max(1, samples - 1));
+			indices.add((int) ((long) i * (count - 1) / Math.max(1, samples - 1)));
+		}
+		if (altitude != null && !altitude.isEmpty()) {
+			int top = 0;
+			for (int i = 1; i < Math.min(count, altitude.size()); i++) {
+				if (altitude.get(i) > altitude.get(top)) {
+					top = i;
+				}
+			}
+			indices.add(top);
+		}
+		List<MonteCarloBranchResult.GroundPoint> points = new ArrayList<>(indices.size());
+		for (int index : indices) {
 			if (Double.isFinite(east.get(index)) && Double.isFinite(north.get(index))) {
-				points.add(new MonteCarloBranchResult.GroundPoint(east.get(index), north.get(index)));
+				double up = altitude != null && index < altitude.size() ? altitude.get(index) : Double.NaN;
+				points.add(new MonteCarloBranchResult.GroundPoint(east.get(index), north.get(index), up));
 			}
 		}
 		return points;

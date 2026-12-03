@@ -42,9 +42,26 @@ public class MonteCarloSimulationRunnerTest extends BaseTestCase {
 			branch.setValue(FlightDataType.TYPE_POSITION_Y, -i);
 		}
 		var track = MonteCarloSimulationRunner.groundTrack(branch);
-		assertEquals(128, track.size());
+		assertEquals(256, track.size());
 		assertEquals(new MonteCarloBranchResult.GroundPoint(0, 0), track.get(0));
 		assertEquals(new MonteCarloBranchResult.GroundPoint(500, -500), track.get(track.size() - 1));
+	}
+
+	@Test
+	void groundTrackKeepsAltitudeAndAlwaysIncludesApogee() {
+		FlightDataBranch branch = new FlightDataBranch("Flight", FlightDataType.TYPE_POSITION_X,
+				FlightDataType.TYPE_POSITION_Y, FlightDataType.TYPE_ALTITUDE);
+		// 1001 steps with the top at step 333, which even spacing over 256 samples would skip
+		for (int i = 0; i <= 1000; i++) {
+			branch.addPoint();
+			branch.setValue(FlightDataType.TYPE_POSITION_X, i);
+			branch.setValue(FlightDataType.TYPE_POSITION_Y, 0);
+			branch.setValue(FlightDataType.TYPE_ALTITUDE, 1000 - Math.abs(i - 333));
+		}
+		var track = MonteCarloSimulationRunner.groundTrack(branch);
+		assertEquals(1000, track.stream().mapToDouble(MonteCarloBranchResult.GroundPoint::altitude).max().orElse(0));
+		assertEquals(333, track.stream().filter(p -> p.altitude() == 1000).findFirst().orElseThrow().east());
+		assertEquals(667, track.get(0).altitude());
 	}
 
 	private static Simulation source(double windStandardDeviation) {
