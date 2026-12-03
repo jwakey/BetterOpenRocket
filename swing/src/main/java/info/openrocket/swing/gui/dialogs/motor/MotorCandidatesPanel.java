@@ -62,6 +62,7 @@ import info.openrocket.swing.gui.components.UnitSelector;
 import info.openrocket.swing.gui.dialogs.motor.thrustcurve.ImpulseClass;
 import info.openrocket.swing.gui.scalefigure.FlightResultsStrip.Metric;
 import info.openrocket.swing.gui.theme.WorkspaceStyle;
+import info.openrocket.swing.gui.widgets.WrapRows;
 import info.openrocket.swing.gui.theme.WorkspaceStyle.Keys;
 import info.openrocket.swing.gui.theme.WorkspaceStyle.Weight;
 import info.openrocket.swing.gui.util.SwingPreferences;
@@ -129,7 +130,13 @@ public class MotorCandidatesPanel extends JPanel {
 	private final JTextField search = new JTextField();
 
 	private final CandidateModel model = new CandidateModel();
-	private final JTable table = new JTable(model);
+	private final JTable table = new JTable(model) {
+		@Override
+		public boolean getScrollableTracksViewportWidth() {
+			// Scroll sideways rather than squeeze the columns below their widths into "..."
+			return getParent() == null || getPreferredSize().width <= getParent().getWidth();
+		}
+	};
 	private final JLabel info = WorkspaceStyle.text("", 12, Keys.MUTED);
 	private final JPanel hiddenPanel = new JPanel(new MigLayout("wrap 2, ins 0, gap 8 4, fillx", "[grow,fill][right]"));
 	private final JPanel catalogue = new JPanel(new MigLayout("wrap 1, ins 0, gap 0 6, fillx", "[grow,fill]"));
@@ -645,12 +652,11 @@ public class MotorCandidatesPanel extends JPanel {
 	private JComponent buildCenter() {
 		JPanel center = new JPanel(new BorderLayout());
 		center.setBackground(WorkspaceStyle.color(Keys.PANEL));
-		JPanel head = new JPanel(new MigLayout("ins 8 12 8 12, gap 8, aligny center, fillx", "[][]push[]"));
-		head.setBackground(WorkspaceStyle.color(Keys.PANEL));
-		head.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, WorkspaceStyle.color(Keys.LINE)));
-		head.add(WorkspaceStyle.caps(trans.get("MotorPicker.candidates")));
+		JPanel title = new JPanel(new MigLayout("ins 0, gap 8, aligny center"));
+		title.setOpaque(false);
+		title.add(WorkspaceStyle.caps(trans.get("MotorPicker.candidates")));
 		info.setFont(WorkspaceStyle.mono(12));
-		head.add(info, "wmin 0");
+		title.add(info);
 		search.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, trans.get("MotorPicker.search"));
 		search.setFont(WorkspaceStyle.ui(12.5f));
 		search.setColumns(16);
@@ -659,7 +665,11 @@ public class MotorCandidatesPanel extends JPanel {
 			@Override public void removeUpdate(DocumentEvent e) { refilter(); }
 			@Override public void changedUpdate(DocumentEvent e) { refilter(); }
 		});
-		head.add(search);
+		// Wraps onto a second row when the table is narrow, with the search kept to the right
+		WrapRows head = new WrapRows(px(8), 1, title, search);
+		head.setBackground(WorkspaceStyle.color(Keys.PANEL));
+		head.setBorder(BorderFactory.createCompoundBorder(
+				BorderFactory.createMatteBorder(0, 0, 1, 0, WorkspaceStyle.color(Keys.LINE)), WorkspaceStyle.pad(8, 12, 8, 12)));
 		center.add(head, BorderLayout.NORTH);
 
 		styleTable();
@@ -723,7 +733,7 @@ public class MotorCandidatesPanel extends JPanel {
 				refreshPreview();
 			}
 		});
-		int[] widths = { 170, 74, 62, 62, 70, 76, 74, 86, 84, 92 };
+		int[] widths = { 210, 74, 62, 62, 104, 76, 74, 86, 84, 92 };
 		for (int i = 0; i < widths.length; i++) {
 			table.getColumnModel().getColumn(i).setPreferredWidth(px(widths[i]));
 		}
@@ -807,9 +817,10 @@ public class MotorCandidatesPanel extends JPanel {
 				String tag = c.motor == currentMotor ? trans.get("MotorPicker.current")
 						: chosen ? trans.get("MotorPicker.previewing") : "";
 				String maker = c.motor.getManufacturer().getDisplayName();
-				label.setText("<html><b>" + c.motor.getDesignation() + "</b> " + maker
+				// One line: a narrow column cuts the name off rather than wrapping half a second line into view
+				label.setText("<html><nobr><b>" + c.motor.getDesignation() + "</b> " + maker
 						+ (tag.isEmpty() ? "" : " <font color='" + hex(chosen && c.motor != currentMotor ? Keys.ACCENT
-						: Keys.MUTED) + "' size='-1'>" + tag + "</font>") + "</html>");
+						: Keys.MUTED) + "' size='-1'>" + tag + "</font>") + "</nobr></html>");
 				label.setFont(WorkspaceStyle.ui(12.5f));
 				label.setHorizontalAlignment(SwingConstants.LEADING);
 				label.setForeground(WorkspaceStyle.color(c.motor != currentMotor && rule != null
