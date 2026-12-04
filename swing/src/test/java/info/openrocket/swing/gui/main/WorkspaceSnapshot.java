@@ -77,7 +77,7 @@ public final class WorkspaceSnapshot {
 		document.setSaved(true);
 		String dispersion = System.getProperty("snapshot.dispersion");
 		if (dispersion != null && !dispersion.isBlank()) {
-			// Run a landing dispersion of the selected flight first, so the Site workspace has results to show
+			// Run a landing dispersion of the selected flight first, so the Dispersion workspace has results to show
 			var config = document.getSelectedConfiguration().getId();
 			for (var sim : document.getSimulations()) {
 				if (sim.getFlightConfigurationId().equals(config)) {

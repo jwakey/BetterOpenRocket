@@ -223,6 +223,10 @@ private static final Translator trans = Application.getTranslator();
 	private OutlinePanel outline;
 	/** The shell's Flight workspace, or null without the shell */
 	private FlightAnalysisPanel flightAnalysis;
+	/** The selected configuration's site and conditions, docked beside the Flight workspace's plots */
+	private SiteConditionsPanel siteConditions;
+	private javax.swing.JToggleButton siteConditionsToggle;
+	private static final String SITE_CONDITIONS_SHOWN = "FlightSiteConditionsShown";
 	/** The shell's Configurations workspace, with room on the right for the motor picker, or null */
 	private JSplitPane configurationsSplit;
 	private final FlightConfigurationPanel flightConfigurationPanel;
@@ -563,12 +567,22 @@ private static final Translator trans = Application.getTranslator();
 		configurationsSplit.setDividerSize(0);
 
 		flightAnalysis = new FlightAnalysisPanel(document, true);
+		siteConditions = new SiteConditionsPanel(this, document);
+		siteConditionsToggle = WorkspaceStyle.toolButton(
+				new javax.swing.JToggleButton(trans.get("SiteConditions.toggle")), 12);
+		siteConditionsToggle.setToolTipText(trans.get("SiteConditions.toggle.ttip"));
+		siteConditionsToggle.addActionListener(e -> setSiteConditionsShown(siteConditionsToggle.isSelected()));
+		flightAnalysis.addHeaderAction(siteConditionsToggle);
+		JPanel flight = new JPanel(new BorderLayout());
+		flight.add(flightAnalysis, BorderLayout.CENTER);
+		flight.add(siteConditions, BorderLayout.EAST);
+		setSiteConditionsShown(prefs.getBoolean(SITE_CONDITIONS_SHOWN, true));
 
 		workspaceCards = new JPanel(new CardLayout());
 		workspaceCards.add(shellInspectorSplit, Workspace.DESIGN.name());
-		workspaceCards.add(flightAnalysis, Workspace.FLIGHT.name());
+		workspaceCards.add(flight, Workspace.FLIGHT.name());
 		workspaceCards.add(configurationsSplit, Workspace.CONFIGURATIONS.name());
-		workspaceCards.add(new SiteWorkspacePanel(this, document), Workspace.SITE.name());
+		workspaceCards.add(new DispersionWorkspacePanel(this, document), Workspace.DISPERSION.name());
 
 		header = new WorkspaceHeader(document, this::showWorkspace, this::openCommandBar,
 				UndoRedoAction.newUndoAction(document),
@@ -648,6 +662,24 @@ private static final Translator trans = Application.getTranslator();
 		((CardLayout) workspaceCards.getLayout()).show(workspaceCards, workspace.name());
 		header.setWorkspace(workspace);
 		stateChanged(null);
+	}
+
+	/** Shows or hides the site and conditions beside the Flight workspace's plots, and remembers the choice. */
+	private void setSiteConditionsShown(boolean shown) {
+		siteConditions.setVisible(shown);
+		siteConditionsToggle.setSelected(shown);
+		prefs.putBoolean(SITE_CONDITIONS_SHOWN, shown);
+		siteConditions.getParent().revalidate();
+	}
+
+	/** Opens the Flight workspace with the selected configuration's site and conditions beside the plots. */
+	public void showSiteConditions() {
+		if (!shell || siteConditions == null) {
+			showWorkspace(Workspace.FLIGHT);
+			return;
+		}
+		showWorkspace(Workspace.FLIGHT);
+		setSiteConditionsShown(true);
 	}
 
 	/** Pins a flight to the flight plots, such as a motor candidate's, and shows them. */
