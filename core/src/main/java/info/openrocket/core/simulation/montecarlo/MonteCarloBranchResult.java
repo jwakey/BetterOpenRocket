@@ -8,7 +8,12 @@ import java.util.List;
 /** Scalar outputs and status for one flight-data branch in one trajectory. */
 public record MonteCarloBranchResult(String branchId, int branchIndex, String branchName,
 		Map<MonteCarloMetric, Double> metrics, String failureMessage, List<GroundPoint> groundTrack) {
-	public record GroundPoint(double east, double north) {}
+	/** A recorded position: metres east and north of the pad, and metres above it (NaN when not recorded). */
+	public record GroundPoint(double east, double north, double altitude) {
+		public GroundPoint(double east, double north) {
+			this(east, north, Double.NaN);
+		}
+	}
 
 	public MonteCarloBranchResult(String branchId, int branchIndex, String branchName,
 			Map<MonteCarloMetric, Double> metrics, String failureMessage) {

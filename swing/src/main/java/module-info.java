@@ -32,6 +32,7 @@ open module info.openrocket.swing {
 	requires org.joml;
 	requires org.locationtech.jts;
 	requires java.net.http;
+	requires com.google.gson;
 	requires jcommon;
 	requires java.prefs;
 	requires com.jthemedetector;

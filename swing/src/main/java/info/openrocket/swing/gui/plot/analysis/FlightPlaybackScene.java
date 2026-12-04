@@ -8,6 +8,7 @@ import java.awt.RenderingHints;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -25,6 +26,9 @@ import info.openrocket.swing.gui.figure3d.particles.flame.FlameSettings;
 import info.openrocket.swing.gui.figure3d.scene.graph.Camera;
 import info.openrocket.swing.gui.figure3d.scene.orchestration.Scene3DOrchestrator;
 import info.openrocket.swing.gui.theme.UITheme;
+import info.openrocket.swing.gui.theme.WorkspaceStyle;
+import info.openrocket.swing.gui.figure3d.rendering.backgrounds.GradientBackground;
+import info.openrocket.swing.gui.figure3d.utils.ColorUtils;
 import info.openrocket.swing.gui.simulation.RecoveryFieldBoundary;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -39,12 +43,65 @@ final class FlightPlaybackScene implements RocketFigure3d.FlightView {
 	}
 	record CameraShot(double time, Vector3f eye, Vector3f target) {}
 	private record Frame(double time, Matrix4f projection, CameraShot shot) {}
-	record ModelPose(FlightPoseProvider flight) implements PoseProvider {
+	/**
+	 * A recorded flight placed in the scene. The recorded position is the nose, at zero altitude on the pad, so
+	 * the model is raised by its length at launch to stand on the ground; the lift eases out by apogee, where a
+	 * metre or two cannot be seen.
+	 */
+	record ModelPose(FlightPoseProvider flight, Lift lift, double hang, Vector3f level) implements PoseProvider {
+		/** Seconds the airframe takes to swing level once its recovery device opens */
+		private static final double SWING = 1.4;
+
+		/**
+		 * @param flight the recorded flight
+		 * @param lift   how far the model is raised
+		 * @param hang   when the first recovery device opens, in seconds, or NaN if none does
+		 */
+		static ModelPose of(FlightPoseProvider flight, Lift lift, double hang) {
+			Vector3f level = new Vector3f(1, 0, 0);
+			if (Double.isFinite(hang)) {
+				// The airframe hangs level under its recovery device, lying the way it was heading when it opened
+				Vector3f axis = flight.getOrientation(hang).transform(new Vector3f(0, 1, 0));
+				if (axis.x * axis.x + axis.z * axis.z > 1e-6f) {
+					level.set(axis.x, 0, axis.z).normalize();
+				}
+			}
+			return new ModelPose(flight, lift, hang, level);
+		}
+
 		@Override public double getStartTime() { return flight.getStartTime(); }
 		@Override public double getEndTime() { return flight.getEndTime(); }
-		@Override public Vector3f getPosition(double t) { return flight.getPosition(t); }
+		@Override public Vector3f getPosition(double t) { return flight.getPosition(t).add(0, lift.at(t), 0); }
 		@Override public Quaternionf getOrientation(double t) {
-			return flight.getOrientation(t).rotateZ((float) (-Math.PI / 2));
+			return attitude(t).rotateZ((float) (-Math.PI / 2));
+		}
+
+		/** The recorded attitude, swung level under a recovery device once one opens: the nose along local Y. */
+		Quaternionf attitude(double t) {
+			Quaternionf recorded = flight.getOrientation(t);
+			if (!(t > hang)) {
+				return recorded;
+			}
+			double share = Math.min(1, (t - hang) / SWING);
+			share = share * share * (3 - 2 * share);
+			Quaternionf hanging = new Quaternionf().rotateTo(new Vector3f(0, 1, 0), level);
+			return recorded.slerp(hanging, (float) share);
+		}
+
+		/** The direction from the tail to the nose. */
+		Vector3f axis(double t) {
+			return attitude(t).transform(new Vector3f(0, 1, 0));
+		}
+	}
+
+	/** How far the model is raised over time, in world units: all of it at the start, none from the end time on */
+	record Lift(float height, double start, double end) {
+		float at(double t) {
+			if (!(end > start)) return t <= start ? height : 0;
+			double share = (t - start) / (end - start);
+			share = Math.max(0, Math.min(1, share));
+			// Smooth at both ends, so the climb does not visibly speed up or slow down
+			return (float) (height * (1 - share * share * (3 - 2 * share)));
 		}
 	}
 
@@ -61,19 +118,80 @@ final class FlightPlaybackScene implements RocketFigure3d.FlightView {
 	private double plumeTime = Double.NaN;
 	private volatile Frame frame;
 	volatile double time;
-	volatile View view = View.ORBIT;
-	volatile boolean technical = true;
+	/**
+	 * While playing, the playback time at a moment of the system clock and the playback rate, so each frame works
+	 * out its own time and the motion is smooth whatever the dialog's timer does
+	 */
+	private record Anchor(double time, long nanos, double rate) {
+	}
+	private volatile Anchor playing;
+	volatile View view = View.TRACKER;
+	volatile boolean technical = false;
+	private final PlaybackGround ground;
+	private final PlaybackRecovery recovery;
+	/** Each lower stage that drops off, with when it does, so the cameras can watch it fall away */
+	private record Separation(ModelPose pose, double time, UUID stage) {
+	}
+	/** How far below the nose each stage starts, in world units, so the flame sits at the tail still attached */
+	private final Map<UUID, Float> stageTops = new HashMap<>();
+	private final List<Separation> separations = new ArrayList<>();
+	/** Where a spectator stands to watch, in world units: off to the side of the flight */
+	private final Vector3f spectator;
+	/** The haze at the horizon and the clear sky overhead, in linear colour */
+	private static final Vector3f HAZE = ColorUtils.srgbToLinear(new Vector3f(0.80f, 0.85f, 0.91f));
+	private static final Vector3f ZENITH = ColorUtils.srgbToLinear(new Vector3f(0.24f, 0.45f, 0.76f));
+	/** The elevation at which the sky is fully blue */
+	private static final double CLEAR_ELEVATION = Math.toRadians(50);
+	/** The sky, its colours set every frame from where the camera looks */
+	private final GradientBackground sky = new GradientBackground(new Vector3f(0.24f, 0.45f, 0.76f),
+			new Vector3f(0.80f, 0.85f, 0.91f));
+	private float defaultFov = Float.NaN;
+	/** The chase camera's eased direction of travel, and the playback time it was last set at */
+	private Vector3f chaseAhead;
+	private double chaseTime;
 	volatile List<CameraShot> keys = List.of();
 
 	FlightPlaybackScene(FlightData data, double lengthMeters, List<RecoveryFieldBoundary.Vertex> field) {
+		this(data, lengthMeters, field, Double.NaN, Double.NaN, Map.of());
+	}
+
+	/** With the pad's latitude and longitude in degrees, to show the launch site's aerial imagery as the ground. */
+	FlightPlaybackScene(FlightData data, double lengthMeters, List<RecoveryFieldBoundary.Vertex> field,
+			double latitude, double longitude, Map<UUID, Double> stageTopsMetres) {
+		stageTopsMetres.forEach((id, top) -> stageTops.put(id, (float) (top * RenderingConstants.WORLD_SCALE)));
 		this.field = List.copyOf(field);
 		branch = data.getBranch(0);
-		main = new ModelPose(FlightPoseProvider.fromFlightDataBranch(branch));
 		length = (float) (lengthMeters * RenderingConstants.WORLD_SCALE);
+		FlightPoseProvider flown = FlightPoseProvider.fromFlightDataBranch(branch);
+		double start = flown.getStartTime();
+		Vector3f upright = flown.getOrientation(start).transform(new Vector3f(0, 1, 0));
+		float stand = Math.max(0, length * upright.y - flown.getPosition(start).y);
+		var apogee = branch.getFirstEvent(info.openrocket.core.simulation.FlightEvent.Type.APOGEE);
+		double apogeeTime = apogee != null ? apogee.getTime() : flown.getEndTime();
+		Lift lift = new Lift(stand, start, Math.max(start + 1, apogeeTime));
+		main = ModelPose.of(flown, lift, firstDeployment(branch));
 		for (int i = 1; i < data.getBranchCount(); i++) {
 			FlightDataBranch other = data.getBranch(i);
 			if (other.getSourceComponentId() != null && other.getLength() > 0) {
-				stages.put(other.getSourceComponentId(), new ModelPose(FlightPoseProvider.fromFlightDataBranch(other)));
+				stages.put(other.getSourceComponentId(), ModelPose.of(FlightPoseProvider.fromFlightDataBranch(other), lift,
+						firstDeployment(other)));
+			}
+		}
+		List<FlightDataBranch> branches = new ArrayList<>();
+		List<ModelPose> poses = new ArrayList<>();
+		for (int i = 0; i < data.getBranchCount(); i++) {
+			FlightDataBranch each = data.getBranch(i);
+			ModelPose pose = i == 0 ? main : stages.get(each.getSourceComponentId());
+			if (pose != null) {
+				branches.add(each);
+				poses.add(pose);
+			}
+		}
+		recovery = new PlaybackRecovery(branches, poses, this::wind);
+		for (int i = 1; i < branches.size(); i++) {
+			var event = branches.get(i).getFirstEvent(info.openrocket.core.simulation.FlightEvent.Type.STAGE_SEPARATION);
+			if (event != null) {
+				separations.add(new Separation(poses.get(i), event.getTime(), branches.get(i).getSourceComponentId()));
 			}
 		}
 		List<Double> times = branch.getView(FlightDataType.TYPE_TIME);
@@ -88,6 +206,14 @@ final class FlightPlaybackScene implements RocketFigure3d.FlightView {
 			if (i == times.size() - 1) break;
 		}
 		range = extent;
+		ground = new PlaybackGround(latitude, longitude, range / RenderingConstants.WORLD_SCALE);
+		// Stand to one side of where the flight drifts, far enough back to watch the whole climb
+		Vector3f end = trajectory.isEmpty() ? new Vector3f() : new Vector3f(trajectory.get(trajectory.size() - 1));
+		end.y = 0;
+		Vector3f side = end.lengthSquared() > 1 ? new Vector3f(-end.z, 0, end.x).normalize() : new Vector3f(1, 0, 0);
+		float back = Math.max(60, Math.min(250, range / RenderingConstants.WORLD_SCALE / 5))
+				* RenderingConstants.WORLD_SCALE;
+		spectator = side.mul(back).add(0, 1.7f * RenderingConstants.WORLD_SCALE, 0);
 	}
 
 	static String label(String key) {
@@ -106,7 +232,7 @@ final class FlightPlaybackScene implements RocketFigure3d.FlightView {
 
 	@Override
 	public void prepareFrame(Scene3DOrchestrator scene) {
-		double t = time;
+		double t = frameTime();
 		var effects = scene.getRenderingConfiguration().getVisualEffects();
 		effects.setRotateRocketOnDrag(false);
 		effects.setOriginAxesVisible(false);
@@ -121,36 +247,185 @@ final class FlightPlaybackScene implements RocketFigure3d.FlightView {
 		// Playback cameras frame the moving rocket; the design window frames a stationary side view.
 		scene.getCameraController().setZoomFitting(false);
 		Camera camera = scene.getCameraController().getCamera();
+		if (Float.isNaN(defaultFov)) {
+			defaultFov = camera.getFieldOfView();
+		}
+		// The launch site, a blue sky and haze that fades the ground into it far away
+		ground.update(scene.getScene());
+		Vector3f canopy = recovery.update(scene.getScene(), t, main);
+		if (scene.getScene().getBackground() != sky) {
+			scene.getScene().setBackground(sky);
+		}
+		scene.getScene().setFogEnabled(true);
+		scene.getScene().setFogColor(HAZE);
+		scene.getScene().setFogDensity(1f / (7000 * RenderingConstants.WORLD_SCALE));
+		camera.setMinimumFarPlane(PlaybackGround.HORIZON * 1.2f * RenderingConstants.WORLD_SCALE);
+		camera.setMinimumNearPlane(0.0125f * RenderingConstants.WORLD_SCALE);
+		float fov = defaultFov;
 		Vector3f p = main.getPosition(t);
 		Vector3f direction = axis(t);
-		updateVisualPlume(scene, t, p, direction);
-		Vector3f center = new Vector3f(p).fma(-length / 2, direction);
+		float body = attachedLength(t);
+		updateVisualPlume(scene, t, p, direction, body);
+		Vector3f center = new Vector3f(p).fma(-body / 2, direction);
+		// Under a canopy the cameras frame the rocket and its canopy together
+		float subject = body;
+		if (canopy != null) {
+			subject = Math.max(body, 1.25f * center.distance(canopy));
+			center = new Vector3f(center).lerp(canopy, 0.45f);
+		}
+		// For a few seconds after a stage drops off, the cameras widen to keep it in frame as it falls away
+		for (Separation separation : separations) {
+			double since = t - separation.time();
+			if (since < 0 || since > SEPARATION_WATCH) {
+				continue;
+			}
+			double hold = SEPARATION_WATCH * 0.4;
+			float weight = since < hold ? 1f : (float) smooth(1 - (since - hold) / (SEPARATION_WATCH - hold));
+			float top = stageTops.getOrDefault(separation.stage(), body);
+			Vector3f dropped = separation.pose().getPosition(t)
+					.fma(-(top + (length - top) / 2), separation.pose().axis(t));
+			float apart = center.distance(dropped);
+			// Once it is well behind, the cameras ease back to the stage still flying
+			weight = Math.min(weight, (float) smooth(1 - (apart - 3 * body) / (6 * body)));
+			if (weight <= 0) {
+				continue;
+			}
+			subject = subject + (Math.max(subject, 1.15f * apart + body) - subject) * weight;
+			center = new Vector3f(center).lerp(dropped, 0.5f * weight);
+		}
 		camera.setZoomLimits(Math.min(0.01f, length / 50), Math.max(100, 8 * range));
+		float metre = RenderingConstants.WORLD_SCALE;
 		switch (view) {
-			case PAD -> look(camera, new Vector3f(2 * length, length, 5 * length), new Vector3f(0, length, 0));
-			case TRACKER -> look(camera, new Vector3f(range / 3, length, range / 3), center);
-			case CHASE -> look(camera, new Vector3f(center).fma(-3 * length, direction)
-					.add(length, length / 2, 2 * length), center);
+			case PAD -> {
+				// Standing at the pad, close enough to feel it leave, then following it up
+				Vector3f eye = new Vector3f(4 * length + 8 * metre, 1.6f * metre, 6 * length + 10 * metre);
+				look(camera, eye, center);
+				fov = telephoto(eye, center, subject, 0.45f);
+			}
+			case TRACKER -> {
+				// A spectator off to the side with a long lens that keeps the rocket a good size in frame
+				look(camera, spectator, center);
+				fov = telephoto(spectator, center, subject, 0.22f);
+			}
+			case CHASE -> {
+				// Flying alongside: off to the side, a little behind and above, so the ground and horizon stay
+				// in frame and the rocket's motion reads against them
+				Vector3f travel = velocity(t);
+				Vector3f ahead = travel.lengthSquared() > 1e-6f ? travel.normalize() : new Vector3f(direction);
+				Vector3f side = new Vector3f(spectator.x, 0, spectator.z);
+				if (side.lengthSquared() < 1e-6f) {
+					side.set(1, 0, 0);
+				}
+				side.normalize();
+				// The direction of travel eases in, so the camera swings round smoothly, but the eye is always set
+				// from the rocket's current position, so the rocket itself never shakes in the frame
+				if (chaseAhead == null || previousView != View.CHASE || Math.abs(t - chaseTime) > 1) {
+					chaseAhead = new Vector3f(ahead);
+				} else {
+					float ease = (float) (1 - Math.exp(-Math.abs(t - chaseTime) / 0.6));
+					chaseAhead.lerp(ahead, ease).normalize();
+				}
+				chaseTime = t;
+				Vector3f chaseEye = new Vector3f(center).fma(3.6f * subject, side).fma(-0.8f * subject, chaseAhead)
+						.add(0, 0.6f * subject, 0);
+				chaseEye.y = Math.max(chaseEye.y, 1.5f * metre);
+				// Aimed a little below the rocket, so it sits high in the frame over the ground and horizon
+				look(camera, chaseEye, new Vector3f(center).add(0, -0.45f * subject, 0));
+				fov = (float) Math.toRadians(42);
+			}
 			case ONBOARD -> {
-				Vector3f eye = new Vector3f(p).fma(0.05f * length, direction);
-				look(camera, eye, new Vector3f(eye).fma(5 * length, direction));
+				// A camera on the side of the body looking back past the fins at the ground
+				Vector3f radial = new Vector3f(direction).cross(0, 0, 1);
+				if (radial.lengthSquared() < 1e-6f) {
+					radial.set(1, 0, 0);
+				}
+				radial.normalize();
+				// Mounted just off the skin near the nose and angled out, so the body runs down one side of the
+				// frame with the ground beyond it
+				Vector3f eye = new Vector3f(p).fma(-0.18f * body, direction).fma(0.07f * length, radial);
+				look(camera, eye, new Vector3f(eye).fma(-10 * body, direction).fma(2.4f * body, radial));
+				fov = (float) Math.toRadians(75);
 			}
 			case ORBIT -> {
 				if (previousView != View.ORBIT) {
-					camera.setDistance((float) (length * 0.85 / Math.tan(camera.getFieldOfView() / 2)));
+					camera.setDistance((float) (body * 0.85 / Math.tan(camera.getFieldOfView() / 2)));
 				}
 				camera.setCenterOfInterest(center);
 			}
 			case KEYFRAMES -> applyKeys(camera, t);
 			case FREE -> { /* Camera input controls its own target. */ }
 		}
+		if (Math.abs(camera.getFieldOfView() - fov) > 1e-5f) {
+			camera.setFieldOfView(fov);
+		}
 		previousView = view;
 		camera.update();
+		paintSky(camera);
 		frame = new Frame(t, new Matrix4f(camera.getProjectionMatrix()).mul(camera.getViewMatrix()),
 				new CameraShot(t, new Vector3f(camera.getPosition()), new Vector3f(camera.getEffectiveLookAt())));
 	}
 
-	private void updateVisualPlume(Scene3DOrchestrator orchestrator, double t, Vector3f nose, Vector3f axis) {
+	/**
+	 * Sets the screen gradient so its colour at the horizon is the haze, whatever the camera's pitch: the sky goes
+	 * from haze at the horizon to clear blue higher up, and the gradient's ends take the colours at the elevations
+	 * of the frame's top and bottom edges.
+	 */
+	private void paintSky(Camera camera) {
+		Vector3f look = new Vector3f(camera.getEffectiveLookAt()).sub(camera.getPosition());
+		double pitch = look.lengthSquared() > 1e-12 ? Math.asin(Math.max(-1, Math.min(1, look.y / look.length()))) : 0;
+		double half = camera.getFieldOfView() / 2;
+		skyAt(pitch + half, sky.getTopColor());
+		skyAt(pitch - half, sky.getBottomColor());
+	}
+
+	private static void skyAt(double elevation, Vector3f out) {
+		float share = (float) Math.max(-1, Math.min(1, elevation / CLEAR_ELEVATION));
+		out.set(ZENITH).sub(HAZE).mul(share).add(HAZE);
+		out.set(Math.max(0, out.x), Math.max(0, out.y), Math.max(0, out.z));
+	}
+
+	/** The field of view that makes the rocket fill about the given share of the frame's height from the eye. */
+	private float telephoto(Vector3f eye, Vector3f target, float size, float share) {
+		float distance = new Vector3f(target).sub(eye).length();
+		double wanted = 2 * Math.atan(size / share / 2 / Math.max(distance, 1e-3f));
+		return (float) Math.max(Math.toRadians(0.6), Math.min(defaultFov, wanted));
+	}
+
+	/** Plays from the time, at the moment of the system clock in nanoseconds, at the rate. */
+	void play(double from, long nanos, double rate) {
+		time = from;
+		playing = new Anchor(from, nanos, rate);
+	}
+
+	/** Stops at the time. */
+	void hold(double at) {
+		playing = null;
+		time = at;
+	}
+
+	@Override
+	public boolean isAnimating() {
+		return playing != null;
+	}
+
+	private double frameTime() {
+		Anchor anchor = playing;
+		if (anchor == null) {
+			return time;
+		}
+		double t = anchor.time() + (System.nanoTime() - anchor.nanos()) * 1e-9 * anchor.rate();
+		return Math.max(main.getStartTime(), Math.min(t, main.getEndTime()));
+	}
+
+	/** The rocket's velocity in world units a second, over a short window so it does not jump between samples. */
+	private Vector3f velocity(double t) {
+		double from = Math.max(main.flight().getStartTime(), t - 0.2);
+		double to = Math.min(main.flight().getEndTime(), t + 0.2);
+		return main.getPosition(to).sub(main.getPosition(from)).div((float) Math.max(1e-6, to - from));
+	}
+
+	private void updateVisualPlume(Scene3DOrchestrator orchestrator, double t, Vector3f nose, Vector3f axis,
+			float body) {
 		var scene = orchestrator.getScene();
 		double thrust = value(FlightDataType.TYPE_THRUST_FORCE, t);
 		if (technical || !(thrust > 0)) {
@@ -158,7 +433,7 @@ final class FlightPlaybackScene implements RocketFigure3d.FlightView {
 			plumeTime = Double.NaN;
 			return;
 		}
-		Vector3f tail = new Vector3f(nose).fma(-length, axis);
+		Vector3f tail = new Vector3f(nose).fma(-body, axis);
 		Vector3f direction = new Vector3f(axis).negate();
 		if (plume == null) {
 			var settings = FlameSettings.normal(orchestrator.getRenderingConfiguration(), null, length / 8, 1);
@@ -200,7 +475,44 @@ final class FlightPlaybackScene implements RocketFigure3d.FlightView {
 	}
 
 	private Vector3f axis(double t) {
-		return main.flight().getOrientation(t).transform(new Vector3f(0, 1, 0));
+		return main.axis(t);
+	}
+
+	/** Seconds of flight the cameras keep a dropped stage in frame */
+	private static final double SEPARATION_WATCH = 1.6;
+
+	/** The length of what is still flying together: the whole stack until its lower stages drop off. */
+	private float attachedLength(double t) {
+		float attached = length;
+		for (Separation separation : separations) {
+			Float top = stageTops.get(separation.stage());
+			if (t >= separation.time() && top != null && top > 0) {
+				attached = Math.min(attached, top);
+			}
+		}
+		return attached;
+	}
+
+	private static double smooth(double x) {
+		x = Math.max(0, Math.min(1, x));
+		return x * x * (3 - 2 * x);
+	}
+
+	/** The wind at a time, in world units a second. */
+	private Vector3f wind(double t) {
+		double speed = value(FlightDataType.TYPE_WIND_VELOCITY, t);
+		double direction = value(FlightDataType.TYPE_WIND_DIRECTION, t);
+		if (!Double.isFinite(speed) || !Double.isFinite(direction)) {
+			return new Vector3f();
+		}
+		return new Vector3f((float) Math.sin(direction), 0, (float) -Math.cos(direction))
+				.mul((float) speed * RenderingConstants.WORLD_SCALE);
+	}
+
+	/** When the branch's first recovery device opens, in seconds, or NaN if none does. */
+	private static double firstDeployment(FlightDataBranch branch) {
+		var event = branch.getFirstEvent(info.openrocket.core.simulation.FlightEvent.Type.RECOVERY_DEVICE_DEPLOYMENT);
+		return event == null ? Double.NaN : event.getTime();
 	}
 
 	private static Point project(Vector3f p, Frame frame, int w, int h) {
@@ -218,10 +530,6 @@ final class FlightPlaybackScene implements RocketFigure3d.FlightView {
 		Frame shown = frame;
 		if (shown == null) return;
 		if (!technical) {
-			if (value(FlightDataType.TYPE_THRUST_FORCE, shown.time()) > 0) {
-				graphics.setColor(UITheme.getColor(UITheme.Keys.TEXT));
-				graphics.drawString(label("Plume"), 8, h - 10);
-			}
 			return;
 		}
 		Graphics2D g = (Graphics2D) graphics.create();
@@ -258,7 +566,7 @@ final class FlightPlaybackScene implements RocketFigure3d.FlightView {
 			double t = shown.time();
 			Vector3f nose = main.getPosition(t);
 			Vector3f axis = axis(t);
-			Vector3f body = new Vector3f(nose).fma(-length / 2, axis);
+			Vector3f body = new Vector3f(nose).fma(-attachedLength(t) / 2, axis);
 			Point center = project(body, shown, w, h);
 			if (center != null) paintVectors(g, shown, w, h, t, nose, body, axis, center, ink);
 			g.setColor(ink);
@@ -310,7 +618,7 @@ final class FlightPlaybackScene implements RocketFigure3d.FlightView {
 		vector(g, shown, w, h, body, new Vector3f(0,-1,0), weight, forceScale, 3, label("Weight"), UnitGroup.UNITS_FORCE, ink);
 		vector(g, shown, w, h, body, velocity, velocity.length(), length / 20, 4, label("Velocity"), UnitGroup.UNITS_VELOCITY, new Color(0, 106, 180));
 		vector(g, shown, w, h, body, wind, windSpeed, length / 4, 5, label("Wind"), UnitGroup.UNITS_VELOCITY, new Color(0, 130, 150));
-		Quaternionf orientation = main.flight().getOrientation(t);
+		Quaternionf orientation = main.attitude(t);
 		Vector3f[] axes = { new Vector3f(0,1,0), new Vector3f(1,0,0), new Vector3f(0,0,-1) };
 		String[] names = {"Z", "X", "Y"};
 		g.setColor(ink);
@@ -320,7 +628,7 @@ final class FlightPlaybackScene implements RocketFigure3d.FlightView {
 			if (end != null) g.drawString(names[i], end.x, end.y);
 		}
 		if (thrust > 0) {
-			Vector3f tail = new Vector3f(nose).fma(-length, axis);
+			Vector3f tail = new Vector3f(nose).fma(-attachedLength(t), axis);
 			Point tip = project(new Vector3f(tail).fma(-forceScale * (float) Math.sqrt(thrust) * 0.3f, axis), shown,w,h);
 			Point root = project(tail, shown,w,h);
 			if (tip != null && root != null) {

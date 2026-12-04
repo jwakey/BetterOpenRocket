@@ -43,6 +43,9 @@ public class Camera {
 	private float aspectRatio;
 	private final float zNear;
 	private final float zFar;
+	/** A far clipping distance that wins over the orbit-based one when larger, such as for a ground to the horizon */
+	private float minimumFarPlane = 0;
+	private float minimumNearPlane = 0;
 
 	/**
 	 * Creates a camera with a perspective projection.
@@ -177,12 +180,32 @@ public class Camera {
 	private float getEffectiveNearPlane() {
 		float effectiveDistance = distance > 0 ? distance : CameraConstants.DEFAULT_DISTANCE;
 		float dynamicNear = effectiveDistance * CameraConstants.DYNAMIC_Z_NEAR_DISTANCE_FACTOR;
-		return MathUtil.clamp(dynamicNear, CameraConstants.MIN_DYNAMIC_Z_NEAR, zNear);
+		return Math.max(minimumNearPlane, MathUtil.clamp(dynamicNear, CameraConstants.MIN_DYNAMIC_Z_NEAR, zNear));
 	}
 
 	private float getEffectiveFarPlane() {
 		float effectiveDistance = distance > 0 ? distance : CameraConstants.DEFAULT_DISTANCE;
-		return Math.max(zFar, effectiveDistance * CameraConstants.DYNAMIC_Z_FAR_DISTANCE_FACTOR);
+		return Math.max(minimumFarPlane,
+				Math.max(zFar, effectiveDistance * CameraConstants.DYNAMIC_Z_FAR_DISTANCE_FACTOR));
+	}
+
+	/**
+	 * Keeps the near plane at least this far out, 0 for the usual one. With a far plane kilometres away, a near plane
+	 * of a few millimetres leaves the depth buffer no precision for distant ground.
+	 */
+	public void setMinimumNearPlane(float distance) {
+		if (distance != minimumNearPlane) {
+			minimumNearPlane = Math.max(0, distance);
+			updateProjectionMatrix();
+		}
+	}
+
+	/** Keeps everything up to this distance visible, whatever the orbit distance; 0 for the usual far plane. */
+	public void setMinimumFarPlane(float distance) {
+		if (distance != minimumFarPlane) {
+			minimumFarPlane = Math.max(0, distance);
+			updateProjectionMatrix();
+		}
 	}
 	/** Sets the camera to the standard side view. */
 	public void setSideView() {
