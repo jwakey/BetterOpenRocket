@@ -73,6 +73,8 @@ public class FlightAnalysisPanel extends JPanel {
 	private final JButton previous = new JButton(trans.get("FlightAnalysis.Previous"));
 	private final JButton next = new JButton(trans.get("FlightAnalysis.Next"));
 	private final JPanel ribbon = new JPanel(new FlowLayout(FlowLayout.LEADING, 3, 0));
+	/** Controls the window adds to the plots' header */
+	private final JPanel headerActions = new JPanel(new FlowLayout(FlowLayout.TRAILING, 0, 0));
 	private final JSlider slider = new JSlider(0, 10000, 0);
 	private final JLabel timeLabel = new JLabel();
 	private final JButton playback = new JButton(FlightPlaybackScene.label("Open"));
@@ -380,8 +382,10 @@ public class FlightAnalysisPanel extends JPanel {
 				+ " innerFocusWidth: 0; borderWidth: 1; margin: 3,10,3,10; background: $OR.ws.panel;"
 				+ " borderColor: $OR.ws.accent; foreground: $OR.ws.accent");
 		watchAt.addActionListener(e -> playback.doClick());
+		headerActions.setOpaque(false);
+		headerActions.setVisible(false);
 		// Wraps onto a second row when the plots are narrow, with the scrub controls kept to the right
-		WrapRows header = new WrapRows(WorkspaceStyle.px(8), 3, title, scrub, stepper, watchAt);
+		WrapRows header = new WrapRows(WorkspaceStyle.px(8), 4, title, scrub, stepper, watchAt, headerActions);
 		header.setBackground(WorkspaceStyle.color(WorkspaceStyle.Keys.PANEL));
 		header.setBorder(WorkspaceStyle.lines(0, 0, 1, 0, new java.awt.Insets(8, 12, 8, 12)));
 		middle.add(header, "wmin 0");
@@ -666,6 +670,13 @@ public class FlightAnalysisPanel extends JPanel {
 			setBorder(WorkspaceStyle.pad(3, 6, 3, 6));
 			return this;
 		}
+	}
+
+	/** Adds a control to the right end of the plots' header, such as a toggle for a panel docked beside them. */
+	public void addHeaderAction(JComponent action) {
+		headerActions.add(action);
+		headerActions.setVisible(true);
+		headerActions.revalidate();
 	}
 
 	/** Returns whether any run is pinned. */
