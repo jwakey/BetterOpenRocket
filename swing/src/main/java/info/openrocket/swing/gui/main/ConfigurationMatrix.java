@@ -838,7 +838,7 @@ class ConfigurationMatrix extends JPanel {
 		}
 		section.add(grid);
 		JButton edit = WorkspaceStyle.link(trans.get("Matrix.sites.edit"));
-		edit.addActionListener(e -> frame.showWorkspace(Workspace.SITE));
+		edit.addActionListener(e -> frame.showSiteConditions());
 		section.add(edit, "growx 0, gaptop 4");
 		return section;
 	}
