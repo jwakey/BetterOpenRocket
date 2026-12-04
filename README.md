@@ -21,7 +21,7 @@ It installs alongside OpenRocket and tells you at startup when a new release is 
 - **Flight:** stacked plots on one time axis, pinned runs, and 3D playback with multiple cameras, stage separation and parachutes.
 - **Configurations:** every motor and recovery setup in one table, with RSO flight cards and CSV export.
 - **Motor picker:** flies each candidate motor on your rocket and compares the results.
-- **Site:** launch site picker, NOAA forecast, satellite imagery, and Monte Carlo landing dispersion on a map or in 3D.
+- **Site:** launch site picker (Only SRA for rich now), NOAA forecast, satellite imagery, and Monte Carlo landing dispersion on a map or in 3D.
 
 The classic OpenRocket window is still available under **Preferences > General**.
 
