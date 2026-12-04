@@ -33,10 +33,10 @@
       <executable name="BetterOpenRocket" iconSet="true" iconFile="resources/icons/icon-windows.ico" executableDir="." executableMode="gui">
         <versionInfo include="true" fileDescription="BetterOpenRocket" legalCopyright="Copyright 2007-2026 Sampo Niskanen and Others" internalName="${compiler:sys.shortName} ${compiler:sys.version}" />
       </executable>
-      <splashScreen show="true" width="662" height="336" bitmapFile="../swing/build/resources/main/pix/splashscreen.png">
+      <splashScreen show="true" width="800" height="450" bitmapFile="../swing/build/resources/main/pix/splashscreen.png">
         <text>
-          <statusLine x="491" y="200" fontColor="255,255,255" />
-          <versionLine x="489" y="143" text="version ${compiler:sys.version}" fontSize="10" fontColor="255,255,255" />
+          <statusLine x="60" y="425" fontColor="120,120,120" />
+          <versionLine x="60" y="405" text="version ${compiler:sys.version}" fontSize="10" fontColor="120,120,120" />
         </text>
       </splashScreen>
       <java mainClass="info.openrocket.swing.startup.OpenRocket" vmParameters="-Dapple.awt.application.appearance=&quot;system&quot; -Dsun.awt.noerasebackground=true -Dsun.java2d.noddraw=true -Dsun.java2d.d3d=false -Dsun.java2d.ddforcevram=true -Dsun.java2d.ddblit=false -Dswing.useflipBufferStrategy=True -XX:ErrorFile=${installer:sys.userHome}/OpenRocket-crash-%p.log --add-exports java.base/java.lang=ALL-UNNAMED --add-exports java.desktop/sun.awt=ALL-UNNAMED --add-exports java.desktop/sun.java2d=ALL-UNNAMED">

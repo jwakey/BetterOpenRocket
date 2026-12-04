@@ -6,7 +6,6 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.SplashScreen;
 import java.awt.font.GlyphVector;
-import java.awt.geom.Rectangle2D;
 
 import info.openrocket.core.util.BuildProperties;
 
@@ -23,11 +22,11 @@ import info.openrocket.core.util.BuildProperties;
  */
 public class Splash {
 	
-	// The right edge of the text base line for the version string
-	private static final int VERSION_POSITION_X = 617;
-	private static final int VERSION_POSITION_Y = 150;
-	private static final Font VERSION_FONT = new Font(Font.SANS_SERIF, Font.PLAIN, 14);
-	private static final Color VERSION_COLOR = Color.WHITE;
+	// The left edge of the text base line for the version string, under the splash subtitle
+	private static final int VERSION_POSITION_X = 60;
+	private static final int VERSION_POSITION_Y = 418;
+	private static final Font VERSION_FONT = new Font(Font.SANS_SERIF, Font.PLAIN, 12);
+	private static final Color VERSION_COLOR = new Color(120, 120, 120);
 	
 	
 	/**
@@ -65,11 +64,8 @@ public class Splash {
 		String text = "Version " + BuildProperties.getVersion();
 		GlyphVector gv = VERSION_FONT.createGlyphVector(g2.getFontRenderContext(), text);
 		
-		Rectangle2D rect = gv.getVisualBounds();
-		double width = rect.getWidth();
-		
 		g2.setColor(VERSION_COLOR);
-		g2.drawGlyphVector(gv, (float) (VERSION_POSITION_X - width), VERSION_POSITION_Y);
+		g2.drawGlyphVector(gv, VERSION_POSITION_X, VERSION_POSITION_Y);
 		
 	}
 	
